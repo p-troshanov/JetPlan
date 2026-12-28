@@ -131,7 +131,7 @@ button { cursor:pointer; transition:background .15s; justify-content:center }
 button:hover { background:var(--color-background-mute); color:var(--color-heading) }
 button[aria-pressed=true],.active,button[aria-expanded=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
 .late[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
-.group[aria-label="Статус"] { background:var(--color-background); border-radius:9px; padding:0 }
+.group { background:var(--color-background); border-radius:9px; padding:0 }
 .reset { text-decoration:underline; text-underline-offset:3px }
 .list-head { align-items:center; color:var(--color-text); padding-block:5px }
 .column { position:relative; min-width:0 }
