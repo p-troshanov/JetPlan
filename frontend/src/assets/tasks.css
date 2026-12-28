@@ -1131,3 +1131,20 @@ body:has(.modal-overlay) {
 .child-list input { accent-color:#65dbb1; width:17px; height:17px; flex:none; cursor:pointer }
 .child-list button { background:none; border:0; color:inherit; font:inherit; cursor:pointer; text-align:left; overflow-wrap:anywhere; padding:2px }
 .child-list .done { text-decoration:line-through; opacity:.65 }
+
+button.task-date {
+  justify-self: start;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  font-family: inherit;
+  padding: 4px 0;
+  cursor: pointer;
+}
+button.task-date:hover, button.task-date:focus-visible {
+  color: #80ebc5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.task-date:disabled {opacity:.65;cursor:wait}

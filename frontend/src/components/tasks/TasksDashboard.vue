@@ -7,10 +7,11 @@ import { useTasksStore } from '@/stores/tasks'
 import { useUserStore } from '@/stores/user'
 import draggable from 'vuedraggable'
 import type { Task } from '@/types'
-import { TASK_PRIORITIES, filterTasks } from '@/utils/taskPlanning'
+import { TASK_PRIORITIES, filterTasks, moveDueAtToLocalDate } from '@/utils/taskPlanning'
 import { buildTaskDescriptionPreview } from '@/utils/taskDescription'
 import '@/assets/tasks.css'
 
+import TaskDatePicker from './TaskDatePicker.vue'
 import TaskProjectPicker from './TaskProjectPicker.vue'
 import TaskModal from './TaskModal.vue'
 import TaskListFilters from './TaskListFilters.vue'
@@ -21,6 +22,20 @@ const userStore = useUserStore()
 
 const movableProjects = computed(() => store.categories.filter(p => !p.guest))
 const moving = ref(new Set<string>())
+const datePicker = ref<InstanceType<typeof TaskDatePicker>>()
+async function changeDueDate(task: Task, day: string) {
+  if (moving.value.has(task.id)) return
+  moving.value.add(task.id)
+  store.error = null
+  try {
+    await store.updateTask(task.id, { due_at: moveDueAtToLocalDate(task.due_at, day), revision: task.revision })
+    await loadPages('refresh')
+  } catch (error) {
+    store.error = (error as Error).message
+  } finally {
+    moving.value.delete(task.id)
+  }
+}
 const projectPicker = ref<InstanceType<typeof TaskProjectPicker>>()
 async function changeProject(task: Task, next: string | null) {
   if (task.guest) return
@@ -424,6 +439,7 @@ const formatDate = (dateStr?: string | null) => {
 
 const getFullDateTooltip = (dateStr?: string | null) => {
   if (!dateStr) return 'Без даты'
+  if (dateStr.length === 10) return formatDate(dateStr)
   return new Date(dateStr).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
@@ -485,10 +501,12 @@ const getPriorityLabel = (priority: string) => {
             <div class="drag-handle" title="Потяните для сортировки">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h16M4 16h16"/></svg>
             </div>
-            <div class="task-date" :title="getFullDateTooltip(task.due_at)">
+            <button type="button" class="task-date" popovertarget="task-date-picker"
+              :title="'Изменить срок · ' + getFullDateTooltip(task.due_at)" :disabled="moving.has(task.id)"
+              :aria-label="'Изменить срок. ' + formatDate(task.due_at)" @click="datePicker?.open(task, $event)">
               {{ formatDate(task.due_at) }}
               <svg v-if="task.recurrence_rule" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" title="Регулярная задача" style="vertical-align: text-bottom; margin-left: 4px; color: var(--color-text-light-2);"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
-            </div>
+            </button>
             <div class="priority-wrapper">
               <button type="button" class="priority-dot" :popovertarget="'priority-' + task.id"
                 :disabled="moving.has(task.id)" :title="getPriorityLabel(task.priority)"
@@ -567,6 +585,7 @@ const getPriorityLabel = (priority: string) => {
       </div>
     </div>
 
+    <TaskDatePicker ref="datePicker" @choose="changeDueDate" />
     <TaskProjectPicker ref="projectPicker" :projects="movableProjects" @choose="changeProject" />
     <Transition name="back-top">
       <button v-if="showBackToTop && !showTaskModal" type="button" class="back-to-top"
