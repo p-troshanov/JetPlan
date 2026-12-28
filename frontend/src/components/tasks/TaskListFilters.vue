@@ -10,8 +10,9 @@ defineEmits<{ resetOrder: [] }>()
 const store = useTasksStore()
 const f = store.filters
 if (f.selectedStatus === 'all') f.selectedStatus = 'pending'
+if (!f.selectedDate && !f.showOnlyOverdue) f.hideFutureTasks = true
 const statuses = [['pending', 'Активные'], ['completed', 'Закрытые']] as const
-const dates = [['past', 'На сейчас'], ['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['late', 'Просроченные'], ['all', 'Все даты']] as const
+const dates = [['past', 'Актуальные'], ['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['late', 'Просроченные']] as const
 const project = computed(() => store.categories.find(c => c.id === f.selectedCategoryId)?.name)
 const query = ref('')
 const projects = computed(() => store.categories.filter(c => c.name.toLowerCase().includes(query.value.trim().toLowerCase())))
@@ -25,10 +26,10 @@ function day(offset: number) {
 function dateMode() {
   if (f.showOnlyOverdue) return 'late'
   if (f.selectedDate) return f.selectedDate === day(0) ? 'today' : f.selectedDate === day(1) ? 'tomorrow' : 'custom'
-  return f.hideFutureTasks ? 'past' : 'all'
+  return 'past'
 }
 function selectDate(mode: string, value = '') {
-  f.hideFutureTasks = mode === 'past'
+  f.hideFutureTasks = mode === 'past' || (mode === 'custom' && !value)
   f.showOnlyOverdue = mode === 'late'
   if (f.showOnlyOverdue) f.selectedStatus = 'pending'
   f.selectedDate = mode === 'today' ? day(0) : mode === 'tomorrow' ? day(1) : value
@@ -71,7 +72,7 @@ onUnmounted(() => {
     <slot />
     <div class="group" role="group" aria-label="Статус">
       <button v-for="[key,label] in statuses" :key="key" :aria-pressed="f.selectedStatus === key"
-        @click="f.selectedStatus = key; if (key !== 'pending') f.showOnlyOverdue = false">{{ label }}</button>
+        @click="f.selectedStatus = key; if (key !== 'pending' && f.showOnlyOverdue) selectDate('past')">{{ label }}</button>
     </div>
     <div class="group dates" role="group" aria-label="Срок">
       <button v-for="[key,label] in dates" :key="key" :aria-pressed="dateMode() === key"
@@ -91,7 +92,6 @@ onUnmounted(() => {
         <label>Дата задачи
           <input type="date" :value="f.selectedDate" @change="selectDate('custom', ($event.target as HTMLInputElement).value)" />
         </label>
-        <button @click="selectDate('all')">Все даты</button>
       </div>
     </div>
     <div class="column priority">
@@ -165,9 +165,8 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
   .priority .panel { width:168px }
 }
 @media(max-width:455px) {
-  .dates { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)) }
-  .dates button { grid-column:span 2; padding-inline:1px }
-  .dates button:nth-child(n+4) { grid-column:span 3 }
+  .dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .dates button { padding-inline:1px }
 }
 @media(max-width:410px) {
   .narrow { display:none }
