@@ -94,14 +94,11 @@ defineExpose({ paste, save, reset })
     <input ref="picker" type="file" multiple hidden :accept="formats.join(',')" @change="select" />
     <div class="tools">
       <button type="button" class="attach" :disabled="busy || loading || failed || pictures.length >= 10" @click="picker?.click()">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-4 4 3 5-6 4 5"/>
-        </svg>
         Добавить фото
       </button>
       <small v-if="loading">Загрузка…</small>
       <button v-else-if="failed" type="button" class="attach" @click="load">Повторить загрузку</button>
-      <small v-else>{{ pictures.length ? pictures.length + ' из 10' : 'или вставь из буфера' }}</small>
+      <small v-else>{{ pictures.length ? pictures.length + ' из 10' : 'или нажми Ctrl+V' }}</small>
     </div>
     <div v-if="pictures.length" class="gallery">
       <div v-for="(picture, index) in pictures" :key="picture.src" class="tile">
@@ -122,12 +119,12 @@ defineExpose({ paste, save, reset })
 
 <style scoped>
 .attachments { min-width:0 }
-.tools,.attach,.gallery { display:flex; align-items:center; gap:9px; flex-wrap:wrap }
-.tools { color:var(--color-text); font-size:14px }
+.tools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0 4px; color:#98a29e; font-size:12px; font-style:italic }
+.tools small { font:inherit }
 button { cursor:pointer; padding:0; border:none; color:inherit; background:none }
 button:disabled { opacity:.55; cursor:default }
-.attach { gap:6px; border-radius:8px; padding:7px 10px; background:var(--color-background-mute); font:inherit }
-.attach:hover { color:#91efca }
+.attach { padding:7px 0; font:inherit }
+.attach:enabled:hover,.attach:focus-visible { color:#91efca; text-decoration:underline }
 .gallery { margin-top:10px; gap:10px; display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)) }
 .tile { position:relative; aspect-ratio:1; min-width:0 }
 .thumb,.thumb img { display:block; width:100%; height:100%; object-fit:contain; border-radius:9px }
