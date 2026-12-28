@@ -150,6 +150,26 @@ class LocalPlanner:
             if paused:
                 self.scheduler.pause(reminder['id'], expected_version=reminder['version'], connection=connection)
 
+    def skip_occurrence(self, item, revision):
+        from companion.planning import advance_series
+        data = item['data']
+        if not data.get('recurrence_rule') or data['status'] in {'done', 'cancelled', 'archived'}:
+            raise ValueError('Пропустить можно только активный повтор.')
+        if type(revision) is not int or item['revision'] != revision:
+            raise RevisionConflict('Задача изменилась. Обнови список.')
+        identity = item['id']
+        with self.domains.db.transaction() as conn:
+            patch = advance_series(conn, identity, data, datetime.now(ROLLOVER_ZONE))
+            updated = self.domains.apply(
+                {'action': 'task.upsert', 'id': identity, 'expected_revision': revision,
+                 'data': patch, 'reason': 'Пропуск повтора'},
+                'local-web:skip:' + uuid4().hex, connection=conn)
+            reminders = self.reminders(identity, connection=conn)
+            if reminders:
+                self.sync_reminder(updated, True, reminders[0]['spec']['payload'].get('minutes', 0),
+                                   connection=conn, paused=all(r['status'] == 'paused' for r in reminders))
+        return self.task(updated)
+
     def rollover_settings(self, method, body, *, now=None):
         db = self.domains.db
         if method == 'GET':
@@ -179,7 +199,7 @@ class LocalPlanner:
             moved = 0
             for task in self.all('task', connection=connection):
                 data = task['data']
-                if data['status'] in {'done', 'cancelled', 'archived'}:
+                if data.get('recurrence_rule') or data['status'] in {'done', 'cancelled', 'archived'}:
                     continue
                 moment = (datetime.fromisoformat(data['due_at'].replace('Z', '+00:00')).astimezone(ROLLOVER_ZONE)
                           if data.get('due_at') else None)
@@ -187,8 +207,6 @@ class LocalPlanner:
                 if not due_day or due_day >= day:
                     continue
                 if mode == 'undated':
-                    if data.get('recurrence_rule'):
-                        continue
                     patch = {'due_date': None, 'due_at': None}
                 elif moment:
                     patch = {'due_at': datetime.combine(today, moment.timetz()).isoformat(), 'due_date': None}
@@ -310,6 +328,10 @@ class LocalPlanner:
                 patch.update(notification_thread_id=None, notification_topic_name=None)
             return self.category(self.apply(kind, 'upsert', identity, patch, body.get('revision')))
         old = self.get(kind, identity) if identity else None
+        if body.get('skip_occurrence') is True:
+            if not old or set(body) - {'skip_occurrence', 'revision', 'calendar_zone'}:
+                raise ValueError('Пропуск повтора сохраняется отдельно от других изменений.')
+            return self.skip_occurrence(old, body.get('revision'))
         patch = {}
         if 'description' in body:
             text = body['description'].strip()

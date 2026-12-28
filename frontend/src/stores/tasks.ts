@@ -145,7 +145,7 @@ export const useTasksStore = defineStore('tasks', () => {
     throw new Error(await getApiError(res, 'Не удалось создать задачу'))
   }
 
-  const updateTask = async (id: string, taskData: Partial<Task>, detach: string[] = []) => {
+  const updateTask = async (id: string, taskData: Partial<Task> & { skip_occurrence?: boolean }, detach: string[] = []) => {
     const current = tasks.value.find(t => t.id === id)
     const transfer: {child_revisions?: Record<string,number>; detach_children?: string[]; share_children?: boolean} = {}
     const children = current?.subtasks ?? tasks.value.filter(t => t.parent_task_id === id)

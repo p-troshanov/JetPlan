@@ -178,6 +178,45 @@ def recurrence_anchor(connection, identity, data):
     return {**data, '_anchor_day': day}
 
 
+def reschedule(data, following):
+    """Сдвигаем обе границы периода на одинаковое число календарных дней."""
+    field = 'due_at' if data.get('due_at') else 'due_date'
+    patch = {field: following}
+    if data.get('start_date'):
+        def day(value):
+            if field == 'due_date':
+                return date.fromisoformat(value)
+            return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(ZoneInfo(data['timezone'])).date()
+        delta = day(following) - day(data[field])
+        patch['start_date'] = (date.fromisoformat(data['start_date']) + delta).isoformat()
+    return patch
+
+
+def advance_series(connection, identity, data, now):
+    """Как минимум один шаг от срока, дальше до первого будущего вхождения."""
+    series = recurrence_anchor(connection, identity, data)
+    zone = ZoneInfo(series['timezone'])
+    today = now.astimezone(zone).date()
+    timed = bool(series.get('due_at'))
+    field = 'due_at' if timed else 'due_date'
+    origin = (datetime.fromisoformat(series[field].replace('Z', '+00:00')).astimezone(zone) if timed
+              else datetime.combine(date.fromisoformat(series[field]), datetime.min.time(), zone))
+    series.setdefault('_anchor_day', origin.day)
+    freq, interval, _ = parse_rule(series['recurrence_rule'])
+    # Перепрыгиваем полные циклы, оставляя предыдущий для недель с несколькими днями.
+    if freq in ('DAILY', 'WEEKLY'):
+        period = interval * (7 if freq == 'WEEKLY' else 1)
+        cycles = max(0, (today - origin.date()).days // period - 1)
+        if cycles:
+            base = origin + timedelta(days=cycles * period)
+            series[field] = base.isoformat() if timed else base.date().isoformat()
+    while True:
+        following = next_due(series)
+        if (datetime.fromisoformat(following) > now if timed else date.fromisoformat(following) > today):
+            return reschedule(data, following)
+        series[field] = following
+
+
 def transition(c, identity, old, data, verb, source_id, now):
     if not old and data['status'] not in {'done', 'archived', 'cancelled'}:
         queue_project_notice(c, data, '📝 Создана задача')
@@ -190,15 +229,8 @@ def transition(c, identity, old, data, verb, source_id, now):
                                (identity, source_id, data.get('due_at'), now, dumps(data)))
         queue_project_notice(c, data, '✅ Задача выполнена', completion.lastrowid)
         if data.get('recurrence_rule'):
-            field = 'due_at' if data.get('due_at') else 'due_date'
-            following = next_due(recurrence_anchor(c, identity, data))
-            if data.get('start_date'):
-                def day(value):
-                    if field == 'due_date':
-                        return date.fromisoformat(value)
-                    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(ZoneInfo(data['timezone'])).date()
-                data['start_date'] = (date.fromisoformat(data['start_date']) + (day(following) - day(data[field]))).isoformat()
-            data = {**data, field: following, 'status': 'active', 'completed_at': None}
+            patch = advance_series(c, identity, data, datetime.fromisoformat(now))
+            data = {**data, **patch, 'status': 'active', 'completed_at': None}
     elif old_status == 'done' and data['status'] != 'done':
         data['completed_at'] = None
     return data

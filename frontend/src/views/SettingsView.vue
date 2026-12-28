@@ -111,7 +111,7 @@ async function copyInvite() {
           <label><input v-model="rolloverMode" type="radio" value="undated" name="mode" /> <span><b>Убирать дату</b><small>Задачи перейдут в список без срока.</small></span></label>
           <label><input v-model="rolloverMode" type="radio" value="today" name="mode" /> <span><b>Переносить на сегодня</b><small>Срок изменится на текущую дату.</small></span></label>
         </fieldset>
-        <p v-if="rolloverMode === 'undated'">У повторяющихся задач дата сохраняется.</p>
+        <p v-if="rolloverMode !== 'off'">Повторяющиеся задачи сохраняют срок до выполнения или пропуска. Затем выбирается ближайший будущий срок по расписанию.</p>
         <p v-if="rolloverMode !== savedRolloverMode && !rolloverBusy && !rolloverError" role="status">Изменения не сохранены</p>
         <button type="submit" :disabled="rolloverBusy || rolloverMode === savedRolloverMode">{{ rolloverBusy ? 'Сохраняем…' : 'Сохранить перенос' }}</button>
       </form>

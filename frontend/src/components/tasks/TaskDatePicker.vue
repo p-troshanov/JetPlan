@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { getDueDateKey, toLocalDateKey } from '@/utils/taskPlanning'
 import type { Task } from '@/types'
 
-const emit = defineEmits<{ choose: [task: Task, date: string, time?: string] }>()
+const emit = defineEmits<{ skip: [task: Task]; choose: [task: Task, date: string, time?: string] }>()
 const panel = ref<HTMLElement>()
 const task = ref<Task>()
 const today = ref('')
@@ -107,6 +107,12 @@ function choose(key:string) {
   trigger?.focus({preventScroll:true})
   if (task.value && (changed || key!==selected.value)) emit('choose',task.value,key,changed ? time.value : undefined)
 }
+function skip() {
+  if (!task.value) return
+  panel.value?.hidePopover()
+  trigger?.focus({preventScroll:true})
+  emit('skip',task.value)
+}
 onUnmounted(detach)
 defineExpose({open})
 </script>
@@ -134,6 +140,8 @@ defineExpose({open})
       <button v-if="selected" :disabled="!time || time===originalTime" @click="choose(selected)">Сохранить</button>
       <small v-else>Выбери день</small>
     </div>
+    <button v-if="task?.recurrence_rule && task.status==='pending'" class="skip" type="button"
+      title="Перейти к следующему сроку без отметки о выполнении" @click="skip">Пропустить повтор</button>
     <div v-if="error" role="alert">{{error}}</div>
   </div>
 </template>
@@ -157,5 +165,6 @@ button:focus-visible {outline:2px solid #afffe0;outline-offset:-2px}
 .time-row {display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-border);font-size:13px}
 .time-row input {min-width:0;flex:1;height:36px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-background);color:inherit;color-scheme:dark;font:inherit;padding:0 4px}
 .time-row button {background:#204e40;color:#e6fff4;padding:0 9px}
+.skip {width:100%;margin-top:6px;color:#91dfc6;font-size:13px}
 [role=alert] {font-size:12px;color:#ffaaa3;margin-top:6px}
 </style>

@@ -24,12 +24,15 @@ const movableProjects = computed(() => store.categories.filter(p => !p.guest))
 const moving = ref(new Set<string>())
 const datePicker = ref<InstanceType<typeof TaskDatePicker>>()
 async function changeDueDate(task: Task, day: string, time?: string) {
+  const due_at = time ? new Date(day + 'T' + time).toISOString() : moveDueAtToLocalDate(task.due_at, day)
+  await updateSchedule(task, {due_at})
+}
+async function updateSchedule(task: Task, patch: {due_at: string} | {skip_occurrence: true}) {
   if (moving.value.has(task.id)) return
   moving.value.add(task.id)
   store.error = null
   try {
-    const due_at = time ? new Date(day + 'T' + time).toISOString() : moveDueAtToLocalDate(task.due_at, day)
-    await store.updateTask(task.id, { due_at, revision: task.revision })
+    await store.updateTask(task.id, { ...patch, revision: task.revision })
     await loadPages('refresh')
   } catch (error) {
     store.error = (error as Error).message
@@ -586,7 +589,7 @@ const getPriorityLabel = (priority: string) => {
       </div>
     </div>
 
-    <TaskDatePicker ref="datePicker" @choose="changeDueDate" />
+    <TaskDatePicker ref="datePicker" @choose="changeDueDate" @skip="updateSchedule($event, {skip_occurrence:true})" />
     <TaskProjectPicker ref="projectPicker" :projects="movableProjects" @choose="changeProject" />
     <Transition name="back-top">
       <button v-if="showBackToTop && !showTaskModal" type="button" class="back-to-top"

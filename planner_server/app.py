@@ -21,7 +21,7 @@ from companion.memory import RevisionConflict
 from companion.telegram import Telegram
 from companion.telegram import TelegramError
 from companion.core import utc_now
-from companion.planning import next_due, recurrence_anchor
+from companion.planning import next_due, recurrence_anchor, reschedule
 from companion.web import Handler, LocalPlanner
 from companion.planner_remote import routed
 from planner_server.team import Team
@@ -503,7 +503,7 @@ class Application:
                 if datetime.fromisoformat(occurrence) > datetime.fromisoformat(task['data']['due_at']):
                     task = planner.domains.apply(
                         {'action': 'task.upsert', 'id': task_id, 'expected_revision': task['revision'],
-                         'data': {'due_at': occurrence}}, source, connection=connection)
+                         'data': reschedule(task['data'], occurrence)}, source, connection=connection)
                 updated = planner.domains.apply(
                     {'action': 'task.complete', 'id': task_id, 'expected_revision': task['revision']},
                     source, connection=connection)
