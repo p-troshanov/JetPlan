@@ -1089,3 +1089,38 @@ body:has(.modal-overlay) {
   min-height: 100dvh;
   overflow-anchor: none;
 }
+
+/* Середина видимой области между закреплённой панелью и низом окна. */
+.task-page-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + (100dvh - var(--gap)) / 2);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 10px 20px;
+  border: 1px solid #65dbb180;
+  border-radius: 12px;
+  background: #193d32;
+  color: #e6fff4;
+  box-shadow: 0 4px 20px #0005;
+  font-size: 16px;
+  font-weight: 600;
+}
+.task-page-loading::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 2px solid #65dbb14d;
+  border-top-color: #80f5cd;
+  border-right-color: #80f5cd;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-page-loading::before { animation: task-page-spin .8s linear infinite; }
+}
+@keyframes task-page-spin {
+  to { transform: rotate(360deg); }
+}

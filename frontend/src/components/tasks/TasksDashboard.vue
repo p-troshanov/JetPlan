@@ -80,7 +80,8 @@ const savingOrder = ref(false)
 const pageSize = 50
 const total = ref(0)
 const endOfList = ref<HTMLElement | null>(null)
-const loadingPage = ref(false)
+type PageMode = 'reset' | 'more' | 'refresh' | 'poll'
+const loadingPage = ref<PageMode | null>(null)
 const failed = ref(false)
 let snapshot = ''
 let capacity = pageSize
@@ -88,14 +89,14 @@ let controller: AbortController | undefined
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let disposed = false
 
-async function loadPages(mode: 'reset' | 'more' | 'refresh' | 'poll') {
+async function loadPages(mode: PageMode) {
   if (disposed || ((mode === 'more' || mode === 'poll') && (loadingPage.value || searchTimer || savingOrder.value))) return
   controller?.abort()
   const request = new AbortController()
   controller = request
   const filters = { ...store.filters }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  loadingPage.value = true
+  loadingPage.value = mode
   failed.value = false
   if (mode === 'reset') {
     capacity = pageSize
@@ -143,7 +144,7 @@ async function loadPages(mode: 'reset' | 'more' | 'refresh' | 'poll') {
     }
   } finally {
     if (!request.signal.aborted) {
-      loadingPage.value = false
+      loadingPage.value = null
       store.isLoading = false
     }
   }
@@ -454,6 +455,7 @@ const getPriorityLabel = (priority: string) => {
             <TaskSearch :result-count="total" />
           </div>
         </TaskListFilters>
+        <div v-if="loadingPage === 'more' && !store.isLoading" class="task-page-loading" role="status">Загрузка…</div>
       </div>
       <p v-if="store.error" role="alert">{{store.error}}</p>
       <div v-if="store.isLoading" style="text-align: center; padding: 2rem;">Загрузка...</div>
@@ -551,7 +553,6 @@ const getPriorityLabel = (priority: string) => {
       </draggable>
       <button v-if="failed" class="btn btn-secondary" @click="loadPages('refresh')">Повторить загрузку</button>
       <div v-else-if="!loadingPage && store.tasks.length < total" ref="endOfList" style="height: 1px"></div>
-      <div v-else-if="loadingPage && !store.isLoading && store.tasks.length < total" role="status">Загрузка…</div>
     </div>
 
     <TaskProjectPicker ref="projectPicker" :projects="movableProjects" @choose="changeProject" />
