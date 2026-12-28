@@ -79,7 +79,13 @@ onUnmounted(() => {
         :title="key === 'past' ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
         :class="{ late: key === 'late' }" @click="selectDate(key)">{{ label }}</button>
     </div>
-    <button v-if="changed" class="reset" @click="reset">Сбросить</button>
+    <button v-if="changed" type="button" class="clear-filters" aria-label="Сбросить фильтры" title="Сбросить фильтры" @click="reset">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 4H3l7 8v8l4-2v-6z" />
+        <path d="m17 15 5 5m0-5-5 5" />
+      </svg>
+    </button>
     <button v-if="manualSort" class="reset" @click="$emit('resetOrder')">Сбросить ручной порядок</button>
   </div>
   <div ref="headers" class="tasks-header-row list-head">
@@ -132,6 +138,8 @@ button:hover { background:var(--color-background-mute); color:var(--color-headin
 button[aria-pressed=true],.active,button[aria-expanded=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
 .late[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
 .group { background:var(--color-background); border-radius:9px; padding:0 }
+.clear-filters { width:40px; height:40px; flex:none; background:var(--color-background); color:#91efca }
+.clear-filters:hover { background:#204e40 }
 .reset { text-decoration:underline; text-underline-offset:3px }
 .list-head { align-items:center; color:var(--color-text); padding-block:5px }
 .column { position:relative; min-width:0 }

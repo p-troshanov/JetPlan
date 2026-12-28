@@ -1021,3 +1021,10 @@ body:has(.modal-overlay) {
   color: #ffaaa3;
   font-size: 13px;
 }
+
+.tasks-dashboard .create-task-btn {
+  background: #204e40;
+  color: #e6fff4;
+  border: 1px solid #40866f;
+}
+.tasks-dashboard .create-task-btn:hover { background: #28614f; }

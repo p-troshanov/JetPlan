@@ -603,7 +603,7 @@ class ServerHandler(Handler):
 
     def end_headers(self):
         self.send_header('Referrer-Policy', 'same-origin')
-        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         if getattr(self, 'set_cookie', None):
             self.send_header('Set-Cookie', self.set_cookie)
         super().end_headers()
@@ -748,6 +748,21 @@ class ServerHandler(Handler):
             return self.json(401, {'detail': 'Войди через Айзека'})
         try:
             from planner_server.projects import resolve_task
+            from planner_server.attachments import read_changes, save_changes, valid_image
+            if self.command == 'PUT' and image_id is None:
+                resolve_task(self.app, account, task_id)
+                try:
+                    changes = read_changes(self.headers, self.rfile)
+                except ValueError as error:
+                    return self.json(400, {'detail': str(error)})
+                with self.app.project_lock:
+                    planner, raw = resolve_task(self.app, account, task_id)
+                    if planner.get('task', raw)['data']['status'] == 'archived':
+                        raise KeyError(raw)
+                    ids = save_changes(planner.domains.db, raw, *changes)
+                if ids is None:
+                    return self.json(409, {'detail': 'Вложения изменились. Открой задачу заново.'})
+                return self.json(200, ids)
             planner, task_id = resolve_task(self.app, account, task_id)
             if planner.get('task', task_id)['data']['status'] == 'archived':
                 raise KeyError(task_id)
@@ -775,12 +790,7 @@ class ServerHandler(Handler):
                     return self.json(413, {'detail': 'Размер изображения должен быть не больше 8 МБ'})
                 content = self.rfile.read(size)
                 mime = self.headers.get('Content-Type')
-                signatures = {'image/png': (b'\x89PNG\r\n\x1a\n',),
-                              'image/jpeg': (b'\xff\xd8\xff',),
-                              'image/gif': (b'GIF87a', b'GIF89a')}
-                valid = content.startswith(signatures.get(mime, ())) or (
-                    mime == 'image/webp' and content.startswith(b'RIFF') and content[8:12] == b'WEBP')
-                if len(content) != size or not valid:
+                if len(content) != size or not valid_image(mime, content):
                     return self.json(415, {'detail': 'Поддерживаются изображения PNG, JPEG, GIF и WebP'})
                 c.execute('BEGIN IMMEDIATE')
                 if c.execute('SELECT count(*) FROM task_images WHERE task_id=?', (task_id,)).fetchone()[0] >= 10:

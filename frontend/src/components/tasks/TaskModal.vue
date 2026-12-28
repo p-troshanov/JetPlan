@@ -5,6 +5,7 @@ import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import type { Task } from '@/types'
 import { TASK_PRIORITIES } from '@/utils/taskPlanning'
+import TaskImages from './TaskImages.vue'
 import CategoryCombobox from '@/components/tasks/CategoryCombobox.vue'
 
 const props = defineProps<{
@@ -15,49 +16,9 @@ const emit = defineEmits(['close', 'saved', 'refresh'])
 const store = useTasksStore()
 
 const saveError = ref('')
-const imageError = ref('')
-const imageIds = ref<string[]>([])
-const uploading = ref(false)
-const imagesUrl = props.taskToEdit ? '/api/tasks/' + encodeURIComponent(props.taskToEdit.id) + '/images' : ''
-
-async function imageRequest(options?: RequestInit) {
-  const response = await fetch(imagesUrl, options)
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.detail || 'Не удалось получить вложения')
-  return data
-}
-
-onMounted(async () => {
-  if (!props.taskToEdit?.has_images) return
-  try {
-    const savedIds: string[] = await imageRequest()
-    imageIds.value = [...new Set([...savedIds, ...imageIds.value])]
-  } catch {
-    imageError.value = 'Не удалось загрузить список вложений. Открой задачу снова.'
-  }
-})
-
-async function pasteImages(event: ClipboardEvent) {
-  if (!imagesUrl || !event.clipboardData) return
-  const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'))
-  if (!files.length) return
-  if (!event.clipboardData.getData('text/plain')) event.preventDefault()
-  if (uploading.value) return
-  uploading.value = true
-  imageError.value = ''
-  try {
-    for (const file of files) {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Изображение больше 8 МБ')
-      const { id } = await imageRequest({ method: 'POST', headers: { 'Content-Type': file.type }, body: file })
-      if (!imageIds.value.includes(id)) imageIds.value.push(id)
-    }
-  } catch (error) {
-    imageError.value = error instanceof Error ? error.message : 'Не удалось прикрепить изображение'
-  } finally {
-    uploading.value = false
-    emit('refresh')
-  }
-}
+const images = ref<InstanceType<typeof TaskImages>>()
+let savedTask: Task | undefined
+let savedPayload = ''
 const statusOptions = [
   { value: 'pending', label: 'Новая' },
   { value: 'completed', label: 'Выполнена' },
@@ -131,7 +92,7 @@ function setFrequency(event: Event) {
 }
 
 const handleEsc = (e: KeyboardEvent) => {
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && !saving.value && !document.querySelector('dialog[open]')) {
     emit('close')
   }
 }
@@ -226,11 +187,25 @@ const saveTask = async (another = false) => {
   payload.reminder_minutes = Number(payload.reminder_minutes) || 0
 
   try {
-    if (props.taskToEdit) {
-      await store.updateTask(props.taskToEdit.id, payload)
-    } else {
-      await store.createTask(payload)
+    const previous = savedTask?.id || props.taskToEdit?.id
+    const signature = JSON.stringify(payload)
+    if (!savedTask || signature !== savedPayload) {
+      savedTask = previous ? await store.updateTask(previous, payload) : await store.createTask(payload)
+      savedPayload = signature
+    }
+    try {
+      await images.value?.save(savedTask!)
+      const local = store.tasks.find(t => t.id === savedTask?.id)
+      if (local && savedTask) local.has_images = savedTask.has_images
+    } catch (error) {
+      saveError.value = 'Задача сохранена, вложения не обновлены. ' + (error instanceof Error ? error.message : 'Повтори сохранение.')
+      return
+    }
+    if (!props.taskToEdit) {
       if (another) {
+        savedTask = undefined
+        savedPayload = ''
+        images.value?.reset()
         emit('refresh')
         loadRepeat()
         formData.value = { ...emptyTask(), category_id, due_date }
@@ -257,22 +232,14 @@ const deleteTask = async () => {
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" @paste="pasteImages">
+  <div class="modal-overlay" @click.self="!saving && $emit('close')">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" @paste="images?.paste($event)">
       <div class="modal-header">
         <h2 id="task-modal-title">{{ taskToEdit ? 'Редактировать задачу' : 'Новая задача' }}</h2>
-        <button class="close-btn" type="button" aria-label="Закрыть" @click="$emit('close')" title="Закрыть (Esc)">&times;</button>
+        <button class="close-btn" type="button" aria-label="Закрыть" @click="!saving && $emit('close')" title="Закрыть (Esc)">&times;</button>
       </div>
 
-      <div class="modal-body"><p v-if="saveError" role="alert">{{saveError}}</p>
-        <div v-if="imagesUrl">
-          <p class="modal-hint">Вставь изображение из буфера обмена. Оно прикрепится сразу.</p>
-          <p v-if="uploading" role="status">Прикрепляю изображение…</p>
-          <p v-if="imageError" role="alert">{{ imageError }}</p>
-          <a v-for="(id, index) in imageIds" :key="id" :href="imagesUrl + '/' + id" target="_blank" rel="noopener">
-            <img :src="imagesUrl + '/' + id" :alt="'Вложение ' + (index + 1)" width="96" height="72" style="object-fit: contain; margin-inline-end: 8px" />
-          </a>
-        </div>
+      <div class="modal-body" :inert="saving">
         <div class="filter-group">
           <label>Текст задачи</label>
           <textarea 
@@ -285,6 +252,7 @@ const deleteTask = async () => {
             @keydown.ctrl.enter="saveTask()"
             @keydown.meta.enter="saveTask()"
           ></textarea>
+          <TaskImages ref="images" :task="taskToEdit" :busy="saving" />
         </div>
 
         <div class="filter-group">
@@ -373,18 +341,19 @@ const deleteTask = async () => {
       </div>
 
       <div class="modal-footer-container">
+        <p v-if="saveError" role="alert">{{saveError}}</p>
         <small v-if="taskToEdit && formData.status === 'cancelled' && freq" class="modal-hint">Отмена остановит все следующие повторы.</small>
         <div class="modal-footer" :class="{ editing: taskToEdit }">
           <div v-if="taskToEdit" class="modal-delete-slot">
-            <button v-if="taskToEdit" class="btn btn-danger modal-delete-button" type="button" @click="deleteTask" title="Удалить" aria-label="Удалить задачу">
+            <button v-if="taskToEdit" class="btn btn-danger modal-delete-button" :disabled="saving" type="button" @click="deleteTask" title="Удалить" aria-label="Удалить задачу">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
             </button>
           </div>
-          <select v-if="taskToEdit" v-model="formData.status" class="task-status" aria-label="Статус задачи" title="Статус задачи">
+          <select v-if="taskToEdit" v-model="formData.status" class="task-status" :disabled="saving" aria-label="Статус задачи" title="Статус задачи">
             <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
           <div class="modal-footer-actions" :class="{ creating: !taskToEdit }">
-            <button class="btn btn-secondary" type="button" @click="$emit('close')">Отмена</button>
+            <button class="btn btn-secondary" type="button" @click="!saving && $emit('close')">Отмена</button>
             <button v-if="!taskToEdit" class="btn btn-secondary" type="button" :disabled="saving || !formData.description.trim()" title="Создать и добавить ещё одну задачу с тем же проектом и датой" @click="saveTask(true)">Создать +</button>
             <button class="btn btn-primary" type="button" :disabled="saving" @click="saveTask()">{{saving ? 'Сохранение…' : 'Сохранить'}}</button>
           </div>
