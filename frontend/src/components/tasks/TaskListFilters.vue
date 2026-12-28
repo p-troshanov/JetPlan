@@ -11,7 +11,7 @@ const store = useTasksStore()
 const f = store.filters
 if (f.selectedStatus === 'all') f.selectedStatus = 'pending'
 const statuses = [['pending', 'Активные'], ['completed', 'Закрытые']] as const
-const dates = [['past', 'Без будущих'], ['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['late', 'Просроченные'], ['all', 'Все даты']] as const
+const dates = [['past', 'На сейчас'], ['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['late', 'Просроченные'], ['all', 'Все даты']] as const
 const project = computed(() => store.categories.find(c => c.id === f.selectedCategoryId)?.name)
 const query = ref('')
 const projects = computed(() => store.categories.filter(c => c.name.toLowerCase().includes(query.value.trim().toLowerCase())))
@@ -75,6 +75,7 @@ onUnmounted(() => {
     </div>
     <div class="group dates" role="group" aria-label="Срок">
       <button v-for="[key,label] in dates" :key="key" :aria-pressed="dateMode() === key"
+        :title="key === 'past' ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
         :class="{ late: key === 'late' }" @click="selectDate(key)">{{ label }}</button>
     </div>
     <button v-if="changed" class="reset" @click="reset">Сбросить</button>
