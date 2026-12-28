@@ -287,16 +287,6 @@ const deleteTask = async () => {
           ></textarea>
         </div>
 
-        <div v-if="taskToEdit" class="filter-group">
-          <label id="task-status-label">Статус</label>
-          <div class="task-status" role="group" aria-labelledby="task-status-label">
-            <button v-for="option in statusOptions" :key="option.value" type="button"
-              :class="option.value" :aria-pressed="formData.status === option.value"
-              @click="formData.status = option.value">{{ option.label }}</button>
-          </div>
-          <small v-if="formData.status === 'cancelled' && freq">Отмена остановит все следующие повторы.</small>
-        </div>
-
         <div class="filter-group">
           <label>Проект</label>
           <CategoryCombobox v-model="formData.category_id" :categories="store.categories" />
@@ -383,12 +373,16 @@ const deleteTask = async () => {
       </div>
 
       <div class="modal-footer-container">
-        <div class="modal-footer">
+        <small v-if="taskToEdit && formData.status === 'cancelled' && freq" class="modal-hint">Отмена остановит все следующие повторы.</small>
+        <div class="modal-footer" :class="{ editing: taskToEdit }">
           <div v-if="taskToEdit" class="modal-delete-slot">
             <button v-if="taskToEdit" class="btn btn-danger modal-delete-button" type="button" @click="deleteTask" title="Удалить" aria-label="Удалить задачу">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
             </button>
           </div>
+          <select v-if="taskToEdit" v-model="formData.status" class="task-status" aria-label="Статус задачи" title="Статус задачи">
+            <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
           <div class="modal-footer-actions" :class="{ creating: !taskToEdit }">
             <button class="btn btn-secondary" type="button" @click="$emit('close')">Отмена</button>
             <button v-if="!taskToEdit" class="btn btn-secondary" type="button" :disabled="saving || !formData.description.trim()" title="Создать и добавить ещё одну задачу с тем же проектом и датой" @click="saveTask(true)">Создать +</button>
@@ -402,11 +396,24 @@ const deleteTask = async () => {
 </template>
 
 <style scoped>
-.task-status { display:flex; background:var(--color-background); border-radius:9px; gap:2px }
-.task-status button { flex:1; min-width:0; border:0; background:transparent; color:inherit; font:inherit; font-size:clamp(12px,3.4vw,15px); height:40px; border-radius:8px; padding:0; cursor:pointer }
-.task-status button:hover { background:var(--color-background-mute) }
-.task-status button[aria-pressed=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
-.task-status button.cancelled[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
+.editing { gap:8px }
+.editing .btn, .task-status { height:44px; padding-block:0; font-size:15px }
+.editing .modal-delete-button { width:44px; padding:0 }
+.editing .modal-footer-actions { flex:none }
+.task-status {
+  min-width:0; flex:1; padding-inline:10px; cursor:pointer; color-scheme:dark;
+  color:var(--color-heading); background:var(--color-background-mute);
+  border:1px solid var(--color-border-hover); border-radius:8px;
+}
+@media (max-width:420px) {
+  .editing, .editing .modal-footer-actions { gap:5px }
+  .editing .modal-footer-actions .btn { width:auto; padding-inline:7px; font-size:14px }
+  .task-status { padding-inline:4px; font-size:14px }
+}
+@media (max-width:350px) {
+  .editing .modal-footer-actions .btn { padding-inline:4px; font-size:12px }
+  .task-status { padding-inline:1px; font-size:13px }
+}
 .creating { margin-left:auto; flex-wrap:wrap; justify-content:flex-end; }
 @media (max-width:720px) {
   .modal-footer-actions.creating { gap:5px; }
