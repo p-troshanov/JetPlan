@@ -259,9 +259,10 @@ const deleteTask = async () => {
 
       <div class="modal-body" :inert="saving">
         <div class="filter-group">
-          <label>Текст задачи</label>
           <textarea 
             ref="descInput"
+            placeholder="Текст задачи"
+            aria-label="Текст задачи"
             v-model="formData.description" 
             class="form-control auto-resize-textarea" 
             rows="1" 
@@ -275,38 +276,33 @@ const deleteTask = async () => {
 
         <TaskChildren v-if="!taskToEdit?.parent_task_id" ref="children" :task="taskToEdit" :project="formData.category_id" />
         <div class="filter-group">
-          <label>Проект</label>
           <CategoryCombobox v-model="formData.category_id" :categories="store.categories" />
         </div>
 
-        <div class="filter-group">
-          <div class="date-title">
-            <label>Срок выполнения</label>
-            <button type="button" @click="showStart = !showStart; formData.start_date = ''">{{ showStart ? 'Убрать начало' : '+ Дата начала' }}</button>
+        <div class="task-datetime-row" :class="{ period: showStart }">
+          <div v-if="showStart">
+            <div class="date-title">
+              <label for="task-start">Начало</label>
+              <button type="button" aria-label="Убрать начало" title="Убрать начало" @click="showStart = false; formData.start_date = ''">×</button>
+            </div>
+            <input id="task-start" type="date" aria-label="Дата начала" class="form-control" v-model="formData.start_date" @click="showNativePicker" />
           </div>
-          <label v-if="showStart" class="start-date">Начало
-            <input type="date" aria-label="Дата начала" class="form-control" v-model="formData.start_date" @click="showNativePicker" />
-          </label>
-          <div class="task-datetime-row">
-            <input 
-              type="date" 
-              v-model="formData.due_date" 
-              class="form-control" 
-              @click="showNativePicker"
-            />
-            <input 
-              type="time" 
-              v-model="formData.due_time" 
-              class="form-control"
-              @click="showNativePicker"
-            />
+          <div>
+            <div class="date-title">
+              <label for="task-due">Срок</label>
+              <button v-if="!showStart" type="button" @click="showStart = true">+ Дата начала</button>
+            </div>
+            <input id="task-due" type="date" class="form-control" v-model="formData.due_date" @click="showNativePicker" />
+          </div>
+          <div class="due-time">
+            <label class="date-title" for="task-time">Время</label>
+            <input id="task-time" type="time" class="form-control" v-model="formData.due_time" @click="showNativePicker" />
           </div>
         </div>
 
         <div class="filter-group">
-          <label for="frequency">Повтор</label>
           <div class="repeat-row">
-            <select id="frequency" :value="freq" @change="setFrequency" class="form-control">
+            <select id="frequency" aria-label="Повтор" :value="freq" @change="setFrequency" class="form-control">
               <option value="">Без повтора</option>
               <option value="DAILY">Каждый день</option>
               <option value="WEEKLY">Каждую неделю</option>
@@ -336,8 +332,7 @@ const deleteTask = async () => {
         </div>
 
         <div class="filter-group">
-          <label>Приоритет</label>
-          <div class="priority-selector">
+          <div class="priority-selector" role="group" aria-label="Приоритет">
             <button 
               v-for="priority in TASK_PRIORITIES"
               :key="priority.value"
@@ -388,9 +383,19 @@ const deleteTask = async () => {
 </template>
 
 <style scoped>
-.date-title,.start-date {display:flex; align-items:center; justify-content:space-between; gap:8px}
-.date-title button {background:none; border:0; color:#74daba; font:inherit; font-size:13px; cursor:pointer}
-.start-date input {width:auto; flex:1; min-width:0}
+.task-datetime-row {display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.task-datetime-row.period {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(104px,.75fr)}
+.task-datetime-row input {min-width:0; padding-inline:6px; font-size:14px}
+.date-title {display:flex; align-items:center; justify-content:space-between; height:26px; font-size:13px}
+.date-title button {background:none; border:0; color:#74daba; font:inherit; cursor:pointer; padding:0}
+.period .date-title button {font-size:19px; width:26px}
+@media(max-width:475px) {
+  .task-datetime-row.period {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .period .due-time {grid-column:1/-1; display:flex; align-items:center; gap:10px}
+  .period .due-time input {flex:1}
+  .date-title button {font-size:12px}
+  .task-datetime-row input {padding-inline:3px}
+}
 .editing { gap:8px }
 .editing .btn, .task-status { height:44px; padding-block:0; font-size:15px }
 .editing .modal-delete-button { width:44px; padding:0 }
@@ -470,5 +475,4 @@ const deleteTask = async () => {
 .week button[aria-pressed=true] {background:#65dbb1;color:#10271e;font-weight:700}
 .modal-body {gap:10px}
 .modal-header {margin-bottom:12px}
-@media(max-width:720px){.task-datetime-row {flex-direction:row}.task-datetime-row input {width:0;flex:1;padding-inline:5px}}
 </style>

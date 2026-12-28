@@ -109,7 +109,7 @@ const onFocusOut = (event: FocusEvent) => {
         ref="input"
         v-model="query"
         type="text"
-        role="combobox"
+        role="combobox" aria-label="Проект"
         aria-autocomplete="list"
         :aria-expanded="isOpen"
         :aria-controls="listboxId"
