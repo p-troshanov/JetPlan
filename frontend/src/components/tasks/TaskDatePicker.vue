@@ -3,11 +3,15 @@ import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { getDueDateKey, toLocalDateKey } from '@/utils/taskPlanning'
 import type { Task } from '@/types'
 
-const emit = defineEmits<{ choose: [task: Task, date: string] }>()
+const emit = defineEmits<{ choose: [task: Task, date: string, time?: string] }>()
 const panel = ref<HTMLElement>()
 const task = ref<Task>()
 const today = ref('')
 const selected = ref('')
+const clock = ref<HTMLInputElement>()
+const time = ref('')
+const error = ref('')
+let originalTime = ''
 const cursor = ref(new Date())
 let trigger: HTMLElement | undefined
 
@@ -45,6 +49,10 @@ function open(row:Task,event:MouseEvent) {
   task.value=row
   today.value=toLocalDateKey(new Date())
   selected.value=row.due_at ? getDueDateKey(row.due_at) : ''
+  const due = row.due_at && row.due_at.length>10 ? new Date(row.due_at) : null
+  originalTime = due ? [due.getHours(),due.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':') : ''
+  time.value=originalTime
+  error.value=''
   const fallback=row.start_date && row.start_date>today.value ? row.start_date : today.value
   cursor.value=new Date((selected.value || fallback)+'T12:00')
 }
@@ -70,6 +78,7 @@ function month(step:number) {
   cursor.value=min && toLocalDateKey(d)<min ? new Date(min+'T12:00') : d
 }
 function navigate(e:KeyboardEvent) {
+  if (e.target===clock.value) return
   const delta:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}
   const step=delta[e.key]
   if (!step) return
@@ -80,9 +89,23 @@ function navigate(e:KeyboardEvent) {
   nextTick(focusDay)
 }
 function choose(key:string) {
+  if (!key) return
+  if (clock.value?.validity.badInput || (!time.value && originalTime)) {
+    error.value='Укажи время полностью.'
+    clock.value?.focus()
+    return
+  }
+  const changed=time.value!==originalTime
+  if (time.value) {
+    const local=new Date(key+'T'+time.value)
+    if (toLocalDateKey(local)!==key || local.getHours()!==Number(time.value.slice(0,2))) {
+      error.value='Такого времени в этот день нет.'
+      return
+    }
+  }
   panel.value?.hidePopover()
   trigger?.focus({preventScroll:true})
-  if (task.value && key!==selected.value) emit('choose',task.value,key)
+  if (task.value && (changed || key!==selected.value)) emit('choose',task.value,key,changed ? time.value : undefined)
 }
 onUnmounted(detach)
 defineExpose({open})
@@ -105,6 +128,13 @@ defineExpose({open})
       <button :disabled="today < (task?.start_date || '')" @click="choose(today)">Сегодня</button>
       <button :disabled="tomorrow < (task?.start_date || '')" @click="choose(tomorrow)">Завтра</button>
     </div>
+    <div class="time-row">
+      <label for="quick-time">Время</label>
+      <input id="quick-time" ref="clock" type="time" v-model="time" @input="error=''" @keydown.enter.prevent="choose(selected)" />
+      <button v-if="selected" :disabled="!time || time===originalTime" @click="choose(selected)">Сохранить</button>
+      <small v-else>Выбери день</small>
+    </div>
+    <div v-if="error" role="alert">{{error}}</div>
   </div>
 </template>
 <style scoped>
@@ -124,4 +154,8 @@ button:disabled {opacity:.3;cursor:default}
 button:focus-visible {outline:2px solid #afffe0;outline-offset:-2px}
 .quick {margin-top:8px}
 .quick button {flex:1}
+.time-row {display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-border);font-size:13px}
+.time-row input {min-width:0;flex:1;height:36px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-background);color:inherit;color-scheme:dark;font:inherit;padding:0 4px}
+.time-row button {background:#204e40;color:#e6fff4;padding:0 9px}
+[role=alert] {font-size:12px;color:#ffaaa3;margin-top:6px}
 </style>

@@ -23,12 +23,13 @@ const userStore = useUserStore()
 const movableProjects = computed(() => store.categories.filter(p => !p.guest))
 const moving = ref(new Set<string>())
 const datePicker = ref<InstanceType<typeof TaskDatePicker>>()
-async function changeDueDate(task: Task, day: string) {
+async function changeDueDate(task: Task, day: string, time?: string) {
   if (moving.value.has(task.id)) return
   moving.value.add(task.id)
   store.error = null
   try {
-    await store.updateTask(task.id, { due_at: moveDueAtToLocalDate(task.due_at, day), revision: task.revision })
+    const due_at = time ? new Date(day + 'T' + time).toISOString() : moveDueAtToLocalDate(task.due_at, day)
+    await store.updateTask(task.id, { due_at, revision: task.revision })
     await loadPages('refresh')
   } catch (error) {
     store.error = (error as Error).message
