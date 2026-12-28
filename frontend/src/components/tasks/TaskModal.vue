@@ -386,9 +386,53 @@ const deleteTask = async () => {
   .modal-footer-actions.creating { gap:5px; }
   .modal-footer-actions.creating .btn { flex:1 0 auto; width:auto; padding-inline:6px; white-space:nowrap; font-size:14px; }
 }
-.reminder-row { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:clamp(12px, 3.8vw, 14px) }
-.reminder-row .checkbox-label { font:inherit; gap:5px }
-.reminder-row .form-control { width:76px; min-width:0; min-height:36px; padding:4px; text-align:center }
+.reminder-row {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  width:fit-content;
+  max-width:100%;
+  padding:4px 11px;
+  border-radius:10px;
+  background:rgba(255,255,255,.045);
+  white-space:nowrap;
+  font-size:clamp(12px, 3.75vw, 13px);
+}
+.reminder-row:has(:checked) { background:rgba(101,219,177,.08) }
+.reminder-row .checkbox-label { font:inherit; gap:8px; min-height:30px }
+.reminder-row input[type=checkbox] {
+  appearance:none;
+  display:grid;
+  place-items:center;
+  margin:0;
+  width:19px;
+  height:19px;
+  border:1.5px solid #87938e;
+  border-radius:5px;
+  cursor:pointer;
+}
+.reminder-row input:checked { background:#65dbb1; border-color:#65dbb1 }
+.reminder-row input:checked::after {
+  content:"";
+  width:6px;
+  height:10px;
+  border:solid #103d30;
+  border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+.reminder-row input:focus-visible { outline:2px solid #65dbb1; outline-offset:0 }
+.reminder-row .form-control {
+  appearance:textfield;
+  width:52px;
+  min-width:0;
+  min-height:0;
+  height:28px;
+  padding:0 2px;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+.reminder-row input::-webkit-inner-spin-button,
+.reminder-row input::-webkit-outer-spin-button { appearance:none; margin:0 }
 .reminder-row .form-control:disabled { opacity:.5 }
 .repeat-row {display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
 .repeat-row .form-control {min-width:0;width:auto;flex:1;padding:6px;font-size:14px;height:36px}
