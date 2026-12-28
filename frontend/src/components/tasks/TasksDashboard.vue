@@ -202,6 +202,7 @@ async function saveManualOrder(ids: string[]) {
 let pollInterval: ReturnType<typeof setInterval> | undefined
 
 // Состояние развернутых текстов задач
+const expandedParents = ref(new Set<string>())
 const expandedTasks = ref<Set<string>>(new Set())
 
 const toggleTaskText = (taskId: string) => {
@@ -395,7 +396,7 @@ const toggleStatus = async (task: Task) => {
   const newStatus = task.status === 'pending' ? 'completed' : 'pending'
   try {
     store.error = null
-    await saveStatus(task.id, task.description, () => store.updateTask(task.id, { status: newStatus }), newStatus === 'pending')
+    await saveStatus(task.id, task.description, () => store.updateTask(task.id, { status: newStatus, revision: task.revision }), newStatus === 'pending')
     void loadPages('refresh')
   }
   catch (e) { store.error = e instanceof Error ? e.message : String(e) }
@@ -513,6 +514,15 @@ const getPriorityLabel = (priority: string) => {
                   <template v-else>{{ segment.text }}</template>
                 </template>
               </div>
+              <details v-if="task.subtasks?.length" class="child-list" :open="expandedParents.has(task.id)"
+                @toggle="($event.target as HTMLDetailsElement).open ? expandedParents.add(task.id) : expandedParents.delete(task.id)">
+                <summary>Подзадачи · {{ task.subtasks.filter((t: Task) => t.status === 'completed').length }} из {{ task.subtasks.filter((t: Task) => t.status !== 'cancelled').length }}</summary>
+                <div v-for="child in task.subtasks" :key="child.id">
+                  <input type="checkbox" :aria-label="child.description" :checked="child.status === 'completed'"
+                    :disabled="savingStatus.has(child.id) || child.status === 'cancelled'" @click.prevent="toggleStatus(child)" />
+                  <button @click="openEditModal(child)" :class="{done:child.status !== 'pending'}">{{ child.status === 'cancelled' ? 'Отменена · ' : '' }}{{ child.description }}</button>
+                </div>
+              </details>
               <button v-if="task.has_images" type="button" class="action-icon" title="Открыть вложения" aria-label="Открыть вложения" @click.stop="openEditModal(task)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h8"/></svg>
               </button>

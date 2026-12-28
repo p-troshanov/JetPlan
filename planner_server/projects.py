@@ -39,6 +39,8 @@ def decorate(item, owner):
     prefix = f'guest~{owner}~'
     item['id'] = prefix + item['id']
     item['guest'] = item['shared'] = True
+    if item.get('parent_task_id'):
+        item['parent_task_id'] = prefix + item['parent_task_id']
     if 'category_id' in item:
         item['category_id'] = prefix + item['category_id']
         if item.get('category'):
@@ -91,6 +93,12 @@ def request(app, account, method, path, body):
             planner = authorize(app, account, owner, project)
         if 'category_id' in body:
             body = dict(body, category_id=project)
+        if body.get('parent_task_id'):
+            parent_owner, parent = split_id(body['parent_task_id'])
+            if parent_owner != owner:
+                raise ValueError('Выбери задачу из того же проекта.')
+            resolve_task(app, account, body['parent_task_id'])
+            body = dict(body, parent_task_id=parent)
         result = planner.request(method, path, body)
         return decorate(result, owner) if method != 'DELETE' else result
     members = body.get('members') if categories and method in ('PUT','POST') else None
@@ -117,4 +125,10 @@ def request(app, account, method, path, body):
             for item in remote.request('GET',path,{}):
                 if (item['id'] if categories else item.get('category_id')) in active:
                     result.append(decorate(item, source))
+    if method == 'GET' and path == '/api/tasks':
+        visible = {task['id']: task for task in result}
+        for task in result:
+            parent = visible.get(task.get('parent_task_id'))
+            if not parent or parent.get('category_id') != task.get('category_id'):
+                task['parent_task_id'] = None
     return result

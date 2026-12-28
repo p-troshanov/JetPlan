@@ -5,6 +5,7 @@ import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import type { Task } from '@/types'
 import { TASK_PRIORITIES } from '@/utils/taskPlanning'
+import TaskChildren from './TaskChildren.vue'
 import TaskImages from './TaskImages.vue'
 import CategoryCombobox from '@/components/tasks/CategoryCombobox.vue'
 
@@ -16,6 +17,8 @@ const emit = defineEmits(['close', 'saved', 'refresh'])
 const store = useTasksStore()
 
 const saveError = ref('')
+const children = ref<InstanceType<typeof TaskChildren>>()
+const showStart = ref(!!props.taskToEdit?.start_date)
 const images = ref<InstanceType<typeof TaskImages>>()
 let savedTask: Task | undefined
 let savedPayload = ''
@@ -29,6 +32,7 @@ const descInput = ref<HTMLTextAreaElement | null>(null)
 
 const emptyTask = () => ({
   description: '',
+  start_date: '',
   category_id: '' as string | '',
   due_date: '',
   due_time: '',
@@ -125,6 +129,7 @@ onMounted(async () => {
   if (props.taskToEdit) {
     formData.value = {
       description: props.taskToEdit.description,
+      start_date: props.taskToEdit.start_date || "",
       category_id: props.taskToEdit.category_id || '',
       due_date: '',
       due_time: '',
@@ -139,7 +144,7 @@ onMounted(async () => {
       const d = new Date(props.taskToEdit.due_at)
       const offset = d.getTimezoneOffset() * 60000
       const localIso = new Date(d.getTime() - offset).toISOString()
-      formData.value.due_date = localIso.slice(0, 10)
+      formData.value.due_date = props.taskToEdit.due_date || localIso.slice(0, 10)
       formData.value.due_time = props.taskToEdit.due_date ? '' : localIso.slice(11, 16)
     }
   }
@@ -163,12 +168,17 @@ const saveTask = async (another = false) => {
     saveError.value = 'Укажи интервал от 1 до 9999'
     return
   }
+  if (formData.value.start_date && firstDate.value && formData.value.start_date > firstDate.value) {
+    saveError.value = 'Начало задачи позже срока выполнения.'
+    return
+  }
   saving.value = true
   saveError.value = ''
 
   const category_id = formData.value.category_id
   const due_date = firstDate.value
   const payload: any = { ...formData.value, due_date, recurrence_rule: rule.value }
+  payload.start_date ||= null
   if (payload.category_id === '') payload.category_id = null
   
   if (payload.due_date && payload.due_time) {
@@ -190,8 +200,14 @@ const saveTask = async (another = false) => {
     const previous = savedTask?.id || props.taskToEdit?.id
     const signature = JSON.stringify(payload)
     if (!savedTask || signature !== savedPayload) {
-      savedTask = previous ? await store.updateTask(previous, payload) : await store.createTask(payload)
+      savedTask = previous ? await store.updateTask(previous, { ...payload, revision: savedTask?.revision ?? props.taskToEdit?.revision }) : await store.createTask(payload)
       savedPayload = signature
+    }
+    try {
+      await children.value?.save(savedTask!)
+    } catch (error) {
+      saveError.value = 'Основная задача сохранена. Проверь подзадачи. ' + (error as Error).message
+      return
     }
     try {
       await images.value?.save(savedTask!)
@@ -206,6 +222,8 @@ const saveTask = async (another = false) => {
         savedTask = undefined
         savedPayload = ''
         images.value?.reset()
+        children.value?.reset()
+        showStart.value = false
         emit('refresh')
         loadRepeat()
         formData.value = { ...emptyTask(), category_id, due_date }
@@ -224,7 +242,7 @@ const saveTask = async (another = false) => {
 const deleteTask = async () => {
   if (props.taskToEdit && confirm('Точно удалить задачу?')) {
     try {
-      await store.deleteTask(props.taskToEdit.id)
+      await store.deleteTask(props.taskToEdit.id, props.taskToEdit.revision)
       emit('saved')
     } catch (e) { saveError.value = e instanceof Error ? e.message : String(e) }
   }
@@ -255,13 +273,20 @@ const deleteTask = async () => {
           <TaskImages ref="images" :task="taskToEdit" :busy="saving" />
         </div>
 
+        <TaskChildren v-if="!taskToEdit?.parent_task_id" ref="children" :task="taskToEdit" :project="formData.category_id" />
         <div class="filter-group">
           <label>Проект</label>
           <CategoryCombobox v-model="formData.category_id" :categories="store.categories" />
         </div>
 
         <div class="filter-group">
-          <label>Срок выполнения</label>
+          <div class="date-title">
+            <label>Срок выполнения</label>
+            <button type="button" @click="showStart = !showStart; formData.start_date = ''">{{ showStart ? 'Убрать начало' : '+ Дата начала' }}</button>
+          </div>
+          <label v-if="showStart" class="start-date">Начало
+            <input type="date" aria-label="Дата начала" class="form-control" v-model="formData.start_date" @click="showNativePicker" />
+          </label>
           <div class="task-datetime-row">
             <input 
               type="date" 
@@ -363,6 +388,9 @@ const deleteTask = async () => {
 </template>
 
 <style scoped>
+.date-title,.start-date {display:flex; align-items:center; justify-content:space-between; gap:8px}
+.date-title button {background:none; border:0; color:#74daba; font:inherit; font-size:13px; cursor:pointer}
+.start-date input {width:auto; flex:1; min-width:0}
 .editing { gap:8px }
 .editing .btn, .task-status { height:44px; padding-block:0; font-size:15px }
 .editing .modal-delete-button { width:44px; padding:0 }

@@ -15,6 +15,9 @@ export interface Category {
 }
 
 export interface Task {
+  start_date?: string | null
+  parent_task_id?: string | null
+  subtasks?: Task[]
   shared?: boolean; guest?: boolean;
   has_images?: boolean
   id: string;

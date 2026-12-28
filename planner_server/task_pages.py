@@ -26,6 +26,10 @@ def task_page(tasks, order, body):
     order = [key for key in order if key in active]
     ranks = {key: i for i, key in enumerate(order)}
     weights = {'high': 3, 'medium': 2, 'low': 1}
+    children = {}
+    for task in tasks:
+        if task.get('parent_task_id'):
+            children.setdefault(task['parent_task_id'], []).append(task)
     rows = []
     for task in tasks:
         if status != 'all' and task['status'] not in statuses:
@@ -51,14 +55,21 @@ def task_page(tasks, order, body):
                 continue
             if (task['due_date'] >= today if task.get('due_date') else timestamp >= now.timestamp()):
                 continue
-        elif filters.get('hideFutureTasks', True) and day > today:
+        elif filters.get('hideFutureTasks', True) and day > today and (task.get('start_date') or day) > today:
             continue
         if filters.get('selectedDate') and day != filters['selectedDate']:
             continue
         key = (ranks.get(task['id'], len(ranks)), not due, -timestamp, -weights.get(task['priority'], 0))
         rows.append((key, task))
     rows.sort(key=lambda entry: entry[0])
-    items = [row[1] for row in rows]
+    matched = {task['id'] for _, task in rows}
+    items = []
+    for _, task in rows:
+        if task.get('parent_task_id') in matched:
+            continue
+        if task['id'] in children:
+            task = dict(task, subtasks=children[task['id']])
+        items.append(task)
     version = sha256(json.dumps([order, items], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
     if offset and body.get('version') != version:
         return {'changed': True}

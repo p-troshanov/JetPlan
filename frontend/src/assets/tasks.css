@@ -1124,3 +1124,10 @@ body:has(.modal-overlay) {
 @keyframes task-page-spin {
   to { transform: rotate(360deg); }
 }
+
+.child-list { max-width:100%; font-size:13px }
+.child-list summary { cursor:pointer; color:#74daba; padding:3px 0 }
+.child-list > div { display:flex; align-items:center; gap:8px; padding:4px 0 }
+.child-list input { accent-color:#65dbb1; width:17px; height:17px; flex:none; cursor:pointer }
+.child-list button { background:none; border:0; color:inherit; font:inherit; cursor:pointer; text-align:left; overflow-wrap:anywhere; padding:2px }
+.child-list .done { text-decoration:line-through; opacity:.65 }

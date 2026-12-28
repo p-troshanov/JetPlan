@@ -134,7 +134,7 @@ export const useTasksStore = defineStore('tasks', () => {
     const res = await fetch('/api/tasks', {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify(taskData)
+      body: JSON.stringify({ ...taskData, calendar_zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
@@ -149,14 +149,14 @@ export const useTasksStore = defineStore('tasks', () => {
     const res = await fetch(`/api/tasks/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify({ ...taskData, revision: tasks.value.find(t => t.id === id)?.revision })
+      body: JSON.stringify({ ...taskData, calendar_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, revision: taskData.revision ?? tasks.value.find(t => t.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
       const updatedTask = await res.json()
       const index = tasks.value.findIndex(t => t.id === id)
       if (index !== -1) {
-        tasks.value[index] = updatedTask
+        tasks.value[index] = { ...updatedTask, subtasks: tasks.value[index]?.subtasks }
       }
       return updatedTask
     }
@@ -202,11 +202,11 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  const deleteTask = async (id: string) => {
+  const deleteTask = async (id: string, revision?: number) => {
     const res = await fetch(`/api/tasks/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
-      body: JSON.stringify({ revision: tasks.value.find(t => t.id === id)?.revision })
+      body: JSON.stringify({ revision: revision ?? tasks.value.find(t => t.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {

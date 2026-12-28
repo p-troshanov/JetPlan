@@ -27,6 +27,7 @@ const logout=async()=>{await fetch('/api/login/logout',{method:'POST'});window.l
     <nav class="workspace-nav" aria-label="Разделы рабочего пространства">
       <RouterLink class="workspace-nav-link" to="/">Задачи</RouterLink>
       <RouterLink class="workspace-nav-link" to="/kanban">Канбан</RouterLink>
+      <RouterLink class="workspace-nav-link" to="/gantt">Гант</RouterLink>
       <RouterLink class="workspace-nav-link" to="/projects">Проекты</RouterLink>
       <div class="workspace-actions">
         <button v-if="holidays && user.profile?.is_owner" class="workspace-nav-link workspace-icon tree"
@@ -154,7 +155,7 @@ const logout=async()=>{await fetch('/api/login/logout',{method:'POST'});window.l
 @media(max-width:720px){
 .workspace-header {position:relative; gap:4px; margin-bottom:8px}
 .workspace-brand {max-width:calc(100% - 104px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:44px}
-.workspace-nav {grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px}
+.workspace-nav {grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; font-size:13px}
 .workspace-actions {position:absolute; right:0; top:0}
 .workspace-nav-link {padding:4px; min-height:42px}
 }

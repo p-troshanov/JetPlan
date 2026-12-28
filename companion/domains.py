@@ -17,7 +17,7 @@ class Domains:
         "goal": {"title", "reason", "outcome", "horizon", "status", "project_id", "next_step"},
         "wish": {"title", "reason", "horizon", "status", "goal_id"},
         "milestone": {"title", "goal_id", "due_at", "status"},
-        "task": {"title", "text", "next_step", "due_date", "due_at", "status", "goal_id", "project_id", "contact_id", "priority", "recurrence_rule", "timezone", "order_index", "completed_at", "parent_task_id"},
+        "task": {"title", "text", "next_step", "start_date", "due_date", "due_at", "status", "goal_id", "project_id", "contact_id", "priority", "recurrence_rule", "timezone", "order_index", "completed_at", "parent_task_id"},
         "commitment": {"title", "next_step", "due_at", "status", "goal_id", "project_id", "contact_id"},
         "daily_plan": {"title", "date", "task_ids", "status"},
         "contact": {"name", "aliases", "relationship", "notes", "status"},

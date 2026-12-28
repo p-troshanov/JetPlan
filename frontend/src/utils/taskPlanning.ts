@@ -77,7 +77,7 @@ export const filterTasks = (
 
   if (filters.hideFutureTasks && !filters.showOnlyOverdue && !options.ignoreHideFuture) {
     const today = toLocalDateKey(now)
-    result = result.filter((task) => !task.due_at || getDueDateKey(task.due_at) <= today)
+    result = result.filter((task) => !task.due_at || (task.start_date || getDueDateKey(task.due_at)) <= today)
   }
 
   if (filters.showOnlyOverdue) {

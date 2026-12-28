@@ -116,6 +116,13 @@ def validate(c, kind, data, identity):
         raise ValueError('Неизвестный timezone.') from error
     if not (data.get('title') or '').strip() or not (data.get('text') or '').strip():
         raise ValueError('Задаче нужны непустые title и text.')
+    if data.get('start_date') is not None:
+        start = data['start_date']
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', start):
+            raise ValueError('Укажи дату начала в формате ГГГГ-ММ-ДД.')
+        date.fromisoformat(start)
+        if data.get('due_date') and start > data['due_date']:
+            raise ValueError('Начало задачи позже срока выполнения.')
     if data.get('due_date') is not None:
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', data['due_date']):
             raise ValueError('due_date: YYYY-MM-DD, без времени.')
@@ -184,7 +191,14 @@ def transition(c, identity, old, data, verb, source_id, now):
         queue_project_notice(c, data, '✅ Задача выполнена', completion.lastrowid)
         if data.get('recurrence_rule'):
             field = 'due_at' if data.get('due_at') else 'due_date'
-            data = {**data, field: next_due(recurrence_anchor(c, identity, data)), 'status': 'active', 'completed_at': None}
+            following = next_due(recurrence_anchor(c, identity, data))
+            if data.get('start_date'):
+                def day(value):
+                    if field == 'due_date':
+                        return date.fromisoformat(value)
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(ZoneInfo(data['timezone'])).date()
+                data['start_date'] = (date.fromisoformat(data['start_date']) + (day(following) - day(data[field]))).isoformat()
+            data = {**data, field: following, 'status': 'active', 'completed_at': None}
     elif old_status == 'done' and data['status'] != 'done':
         data['completed_at'] = None
     return data

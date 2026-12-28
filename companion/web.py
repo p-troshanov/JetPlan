@@ -129,6 +129,7 @@ class LocalPlanner:
             project = self.domains.query({'action': 'project.get', 'id': project_id})['item']
         return {'id': item['id'], 'user_id': 'pasha', 'revision': item['revision'],
                 'description': data.get('text') or data['title'],
+                'start_date': data.get('start_date'), 'parent_task_id': data.get('parent_task_id'),
                 'category_id': data.get('project_id'), 'category': self.category(project) if project else None,
                 'due_at': data.get('due_at') or data.get('due_date'), 'due_date': data.get('due_date'),
                 'priority': {1: 'high', 2: 'medium', 3: 'low'}.get(data.get('priority', 2), 'medium'),
@@ -318,6 +319,9 @@ class LocalPlanner:
         for source, dest in [('category_id', 'project_id'), ('order_index', 'order_index'), ('recurrence_rule', 'recurrence_rule')]:
             if source in body:
                 patch[dest] = body[source]
+        for key in ('start_date', 'parent_task_id'):
+            if key in body:
+                patch[key] = body[key] or None
         if 'priority' in body:
             if body['priority'] not in {'high', 'medium', 'low'}:
                 raise ValueError('Неизвестный приоритет')
@@ -334,6 +338,27 @@ class LocalPlanner:
                 day, due = due, None
             patch.update(due_at=due or None, due_date=day or None)
         merged = {**(old['data'] if old else {}), **patch}
+        if merged.get('start_date') and merged.get('due_at') and {'start_date', 'due_at'} & patch.keys():
+            zone = ZoneInfo(body.get('calendar_zone') or merged.get('timezone') or 'Europe/Samara')
+            end = datetime.fromisoformat(merged['due_at'].replace('Z', '+00:00')).astimezone(zone)
+            if merged['start_date'] > end.date().isoformat():
+                raise ValueError('Начало задачи позже срока выполнения.')
+        moving = old and old['data'].get('project_id') != merged.get('project_id')
+        parent_id = merged.get('parent_task_id')
+        if parent_id:
+            parent = self.get('task', parent_id)['data']
+            if 'parent_task_id' not in patch and parent['status'] == 'archived':
+                patch['parent_task_id'] = None
+            elif (parent_id == identity or parent.get('parent_task_id') or parent['status'] == 'archived'
+                    or parent.get('project_id') != merged.get('project_id')):
+                raise ValueError('Выбери основную задачу из того же проекта.')
+        if identity and (moving or patch.get('parent_task_id')):
+            with self.domains.db.connection() as conn:
+                has_children = conn.execute('''SELECT 1 FROM domains_entities WHERE kind='task'
+                    AND json_extract(data,'$.parent_task_id')=? AND json_extract(data,'$.status')!='archived' LIMIT 1''',
+                    (identity,)).fetchone()
+            if has_children:
+                raise ValueError('Сначала отвяжи подзадачи от этой задачи.')
         existing = self.reminders(identity) if identity else []
         enabled = body.get('reminder_enabled', bool(existing))
         minutes = body.get('reminder_minutes', existing[0]['spec']['payload'].get('minutes', 0) if existing else 0)
@@ -416,7 +441,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json(403, {'detail': 'Разрешён только локальный источник'})
         # Only compiled, public frontend assets can be served.
         path = urlsplit(self.path).path
-        if path in {'/', '/kanban', '/settings', '/about'}:
+        if path in {'/', '/kanban', '/gantt', '/gantt/', '/settings', '/about'}:
             self.path = '/index.html'
         elif not path.startswith('/assets/') and path != '/favicon.ico':
             return self.json(404, {'detail': 'Файл не найден'})

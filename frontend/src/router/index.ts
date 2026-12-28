@@ -29,6 +29,12 @@ const router = createRouter({
       component: () => import('../views/SettingsView.vue'),
     },
     {
+      path: '/gantt',
+      name: 'gantt',
+      component: () => import('../views/GanttView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/kanban',
       name: 'kanban',
       component: () => import('../views/KanbanView.vue'),
