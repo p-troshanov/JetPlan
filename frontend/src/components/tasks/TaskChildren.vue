@@ -69,18 +69,23 @@ defineExpose({save,reset})
 <template>
   <div class="children">
     <button class="toggle" type="button" :aria-expanded="open" @click="open = !open">
-      {{ open ? '−' : '+' }} Подзадачи
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Подзадачи
       <span v-if="visible.length">{{ counted.filter(r=>r.done).length }} из {{counted.length}}</span>
     </button>
     <template v-if="open">
       <div v-for="(row,i) in visible" :key="i" class="line">
         <label><input type="checkbox" v-model="row.done" :disabled="row.source?.status==='cancelled'" />
           <span :class="{done:row.done}">{{row.source?.status==='cancelled' ? 'Отменена · ' : ''}}{{row.description}}</span></label>
-        <button type="button" title="Убрать из подзадач" aria-label="Убрать из подзадач" @click="row.removed=true">×</button>
+        <button type="button" class="remove-child" @click="row.removed=true">
+          {{ row.source?.parent_task_id ? 'Отвязать' : 'Убрать' }}
+        </button>
       </div>
       <div class="line">
         <input v-model="text" class="form-control" placeholder="Название подзадачи" @keydown.enter.prevent="add" />
-        <button type="button" @click="add">Добавить</button>
+        <button type="button" class="add-child" :disabled="!text.trim()" @click="add">Добавить</button>
       </div>
       <button type="button" @click="search">{{searching ? 'Скрыть поиск' : 'Привязать задачу из этого проекта'}}</button>
       <template v-if="searching">
@@ -95,7 +100,16 @@ defineExpose({save,reset})
 <style scoped>
 .children {display:grid; gap:6px; min-width:0; grid-template-columns:minmax(0,1fr); font-size:13px}
 button {border:0; background:none; color:#74daba; font:inherit; cursor:pointer; text-align:left; padding:3px 0}
-.toggle {display:flex; justify-content:space-between}
+.toggle {display:flex; align-items:center; gap:5px; min-height:30px}
+.toggle span {margin-left:auto}
+.toggle[aria-expanded=true] svg {transform:rotate(90deg)}
+.line > button {flex:none; white-space:nowrap}
+.line > .form-control {flex:1; width:0}
+.add-child {min-height:36px; border-radius:7px; padding:0 12px; background:#204e40; color:#e6fff4}
+.add-child:enabled:hover {background:#28614f}
+.add-child:disabled {opacity:.6; cursor:default}
+.remove-child {color:#b4c3be; font-size:12px}
+.remove-child:hover {color:#ffaaa3}
 .line,label {display:flex; align-items:center; gap:9px; min-width:0; overflow-wrap:anywhere}
 .line {justify-content:space-between}
 .line input[type=checkbox] {width:17px; height:17px; flex:none; accent-color:#65dbb1}
