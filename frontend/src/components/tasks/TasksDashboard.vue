@@ -178,7 +178,7 @@ watch(() => ({ ...store.filters }), (next, previous) => {
   searchTimer = setTimeout(() => {
     searchTimer = undefined
     void loadPages('reset')
-  }, next.searchQuery !== previous.searchQuery ? 220 : 0)
+  }, next.searchQuery !== previous.searchQuery ? 120 : 0)
 })
 
 async function saveManualOrder(ids: string[]) {
