@@ -145,18 +145,43 @@ export const useTasksStore = defineStore('tasks', () => {
     throw new Error(await getApiError(res, 'Не удалось создать задачу'))
   }
 
-  const updateTask = async (id: string, taskData: Partial<Task>) => {
+  const updateTask = async (id: string, taskData: Partial<Task>, detach: string[] = []) => {
+    const current = tasks.value.find(t => t.id === id)
+    const transfer: {child_revisions?: Record<string,number>; detach_children?: string[]; share_children?: boolean} = {}
+    const children = current?.subtasks ?? tasks.value.filter(t => t.parent_task_id === id)
+    if (current && 'category_id' in taskData && (current.category_id || null) !== (taskData.category_id || null) && children.length) {
+      const project = categories.value.find(c => c.id === taskData.category_id)
+      if (project?.shared) {
+        if (!window.confirm(`Участники проекта «${project.name}» увидят задачу, её подзадачи и вложения. Перенести?`)) {
+          throw new Error('Перенос отменён.')
+        }
+        transfer.share_children = true
+      }
+      transfer.child_revisions = Object.fromEntries(children.map(t => [t.id, t.revision!]))
+      transfer.detach_children = detach
+    }
     const res = await fetch(`/api/tasks/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify({ ...taskData, calendar_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, revision: taskData.revision ?? tasks.value.find(t => t.id === id)?.revision })
+      body: JSON.stringify({ ...taskData, ...transfer, calendar_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, revision: taskData.revision ?? tasks.value.find(t => t.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
       const updatedTask = await res.json()
+      for (const child of children) {
+        const revision = updatedTask.child_revisions?.[child.id]
+        if (!revision) continue
+        child.revision = revision
+        if (detach.includes(child.id)) child.parent_task_id = null
+        else {
+          child.category_id = updatedTask.category_id
+          child.category = updatedTask.category
+          child.shared = updatedTask.shared
+        }
+      }
       const index = tasks.value.findIndex(t => t.id === id)
       if (index !== -1) {
-        tasks.value[index] = { ...updatedTask, subtasks: tasks.value[index]?.subtasks }
+        tasks.value[index] = { ...updatedTask, subtasks: tasks.value[index]?.subtasks?.filter(t => !detach.includes(t.id)) }
       }
       return updatedTask
     }
@@ -190,6 +215,10 @@ export const useTasksStore = defineStore('tasks', () => {
       category: currentTask.category ? { ...currentTask.category } : currentTask.category,
     }
 
+    // Для переноса группы нужен исходный проект до ответа сервера.
+    if ('category_id' in taskData && tasks.value.some(t => t.parent_task_id === id)) {
+      return updateTask(id, taskData)
+    }
     tasks.value[index] = applyLocalTaskPatch(currentTask, taskData)
 
     try {

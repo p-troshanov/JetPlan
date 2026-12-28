@@ -46,7 +46,7 @@ class LocalPlanner:
             raise KeyError(identity)
         return item
 
-    def apply(self, kind, verb, identity=None, data=None, revision=None):
+    def apply(self, kind, verb, identity=None, data=None, revision=None, *, after_write=None):
         operation = {'action': kind + '.' + verb, 'operation_id': 'web_' + uuid4().hex}
         if identity:
             old = self.get(kind, identity)
@@ -55,7 +55,7 @@ class LocalPlanner:
             operation.update(id=identity, expected_revision=revision)
         if data is not None:
             operation['data'] = data
-        return self.domains.apply(operation, 'local-web:' + operation['operation_id'])
+        return self.domains.apply(operation, 'local-web:' + operation['operation_id'], after_write=after_write)
 
     @staticmethod
     def category(item):
@@ -352,7 +352,7 @@ class LocalPlanner:
             elif (parent_id == identity or parent.get('parent_task_id') or parent['status'] == 'archived'
                     or parent.get('project_id') != merged.get('project_id')):
                 raise ValueError('Выбери основную задачу из того же проекта.')
-        if identity and (moving or patch.get('parent_task_id')):
+        if identity and patch.get('parent_task_id'):
             with self.domains.db.connection() as conn:
                 has_children = conn.execute('''SELECT 1 FROM domains_entities WHERE kind='task'
                     AND json_extract(data,'$.parent_task_id')=? AND json_extract(data,'$.status')!='archived' LIMIT 1''',
@@ -370,10 +370,36 @@ class LocalPlanner:
             due = datetime.fromisoformat(merged['due_at'].replace('Z', '+00:00'))
             if due.tzinfo is None:
                 raise ValueError('Для времени нужен часовой пояс')
-        item = self.apply(kind, 'upsert', identity, patch, body.get('revision'))
-        if existing or enabled:
+        def move_children(conn, item):
+            # Проверка версий, перенос и история всей группы — в транзакции родителя.
+            rows = conn.execute("""SELECT id, revision, json_extract(data,'$.project_id') FROM domains_entities
+                WHERE kind='task' AND json_extract(data,'$.parent_task_id')=?
+                AND json_extract(data,'$.status')!='archived'""", (identity,)).fetchall()
+            versions = {key: rev for key, rev, _ in rows}
+            if versions != body.get('child_revisions', {}):
+                raise RevisionConflict('Состав или версии подзадач изменились. Открой задачу заново.')
+            detach = set(body.get('detach_children', []))
+            if not detach.issubset(versions):
+                raise ValueError('Проверь список подзадач.')
+            for key, rev, project in rows:
+                if project != old['data'].get('project_id'):
+                    raise ValueError('Проверь проект подзадачи.')
+                changes = {'parent_task_id': None} if key in detach else {'project_id': merged.get('project_id')}
+                child = self.domains.apply({'action': 'task.upsert', 'id': key, 'expected_revision': rev,
+                    'data': changes}, item['source_id'], connection=conn)
+                versions[key] = child['revision']
+            if existing or enabled:
+                self.sync_reminder(item, enabled, minutes, connection=conn)
+            return {**item, 'child_revisions': versions}
+
+        item = self.apply(kind, 'upsert', identity, patch, body.get('revision'),
+                          after_write=move_children if moving else None)
+        if not moving and (existing or enabled):
             self.sync_reminder(item, enabled, minutes)
-        return self.task(item, reminders=None if enabled else [])
+        result = self.task(item, reminders=None if enabled else [])
+        if moving:
+            result['child_revisions'] = item['child_revisions']
+        return result
 
 
 class Handler(SimpleHTTPRequestHandler):

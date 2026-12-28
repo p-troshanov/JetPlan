@@ -69,3 +69,28 @@ class TaskTreeTest(unittest.TestCase):
             self.update(parent, category_id=None)
         self.update(child, account=2, status='completed')
         self.assertEqual(task_page(self.request(account=2), [], {})['tasks'][0]['subtasks'][0]['status'], 'completed')
+
+    def test_move_tree(self):
+        group = self.request('POST', '/api/categories', name='Проект')['id']
+        p = self.request('POST', description='Основная')
+        first = self.request('POST', description='Первая', parent_task_id=p['id'], status='completed')
+        second = self.request('POST', description='Вторая', parent_task_id=p['id'])
+        versions = {first['id']: first['revision'], second['id']: second['revision']}
+        with self.assertRaisesRegex(ValueError, 'версии подзадач'):
+            self.update(p, category_id=group, child_revisions={first['id']: first['revision']})
+        self.assertTrue(all(not t['category_id'] for t in self.request()))
+        with self.app.db.connection() as conn:
+            conn.execute('INSERT INTO project_members VALUES(1,?,2)', (group,))
+        with self.assertRaisesRegex(ValueError, 'общим'):
+            self.update(p, category_id=group, child_revisions=versions)
+        result = self.update(p, category_id=group, child_revisions=versions, share_children=True)
+        self.assertEqual(len(self.request(account=2)), 3)
+        self.assertTrue(all(t['category_id'] == group for t in self.request()))
+        self.assertEqual(result['child_revisions'][first['id']], first['revision']+1)
+        self.update(result, category_id=None, child_revisions=result['child_revisions'], detach_children=[second['id']])
+        tasks = {t['id']: t for t in self.request()}
+        self.assertEqual(tasks[first['id']]['parent_task_id'], p['id'])
+        self.assertEqual(tasks[first['id']]['status'], 'completed')
+        self.assertIsNone(tasks[first['id']]['category_id'])
+        self.assertIsNone(tasks[second['id']]['parent_task_id'])
+        self.assertEqual(tasks[second['id']]['category_id'], group)

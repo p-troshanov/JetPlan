@@ -64,7 +64,10 @@ async function save(parent: Task) {
     if (row.source) row.done = row.source.status === 'completed'
   }
 }
-defineExpose({save,reset})
+function detached() {
+  return rows.value.flatMap(r => r.removed && r.source?.parent_task_id ? [r.source.id] : [])
+}
+defineExpose({save,reset,detached})
 </script>
 <template>
   <div class="children">

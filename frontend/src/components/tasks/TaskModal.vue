@@ -213,7 +213,7 @@ const saveTask = async (another = false) => {
       savedTask = props.taskToEdit
       savedPayload = signature
     } else if (!savedTask || signature !== savedPayload) {
-      savedTask = previous ? await store.updateTask(previous, { ...payload, revision: savedTask?.revision ?? props.taskToEdit?.revision }) : await store.createTask(payload)
+      savedTask = previous ? await store.updateTask(previous, { ...payload, revision: savedTask?.revision ?? props.taskToEdit?.revision }, children.value?.detached()) : await store.createTask(payload)
       savedPayload = signature
     }
     try {

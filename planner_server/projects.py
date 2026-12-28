@@ -106,6 +106,9 @@ def request(app, account, method, path, body):
         known = {m['id'] for m in app.team.members()} - {str(account)}
         if not isinstance(members,list) or any(not isinstance(m,str) or m not in known for m in members):
             raise ValueError('Проверь участников проекта')
+    if (method == 'PUT' and path.startswith('/api/tasks/') and body.get('child_revisions')
+            and own.get(project) and body.get('share_children') is not True):
+        raise ValueError('Проект стал общим. Обнови страницу перед переносом подзадач.')
     result = local.request(method, path, body)
     if categories and (members is not None or method == 'DELETE'):
         pid = identity if method == 'DELETE' else result['id']
