@@ -1039,7 +1039,7 @@ body:has(.modal-overlay) {
   display: grid;
   place-items: center;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   border: 1px solid #40866f;
   background: #204e40;
   color: #e6fff4;
