@@ -16,3 +16,11 @@ export const filterTaskCategories = (categories: Category[], query: string) => {
   if (!normalizedQuery) return categories
   return categories.filter((category) => categorySearchText(category).includes(normalizedQuery))
 }
+
+// Текущий проект идёт первым, остальные сохраняют исходный порядок.
+export function taskProjectOptions(categories: Category[], selected: string, query: string) {
+  const options: Category[] = [{ id: '', name: 'Без проекта', category_type: 'none', user_id: '' }, ...categories]
+  const current = options.findIndex(item => item.id === selected)
+  if (current > 0) options.unshift(...options.splice(current, 1))
+  return filterTaskCategories(options, query)
+}

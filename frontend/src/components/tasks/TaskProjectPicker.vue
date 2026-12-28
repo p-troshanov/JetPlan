@@ -3,7 +3,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 import type { Category, Task } from '@/types'
-import { filterTaskCategories } from '@/utils/categorySearch'
+import SharedProjectIcon from './SharedProjectIcon.vue'
+import { taskProjectOptions } from '@/utils/categorySearch'
 
 const props = defineProps<{ projects: Category[] }>()
 const emit = defineEmits<{ choose: [task: Task, project: string | null] }>()
@@ -13,10 +14,7 @@ const task = ref<Task>()
 const query = ref('')
 const active = ref(0)
 let trigger: HTMLElement | undefined
-const options = computed(() => {
-  const all: Category[] = [{ id: '', name: 'Без проекта', category_type: 'none', user_id: '' }, ...props.projects]
-  return filterTaskCategories(all, query.value)
-})
+const options = computed(() => taskProjectOptions(props.projects, task.value?.category_id || '', query.value))
 
 function position() {
   const menu = panel.value
@@ -91,7 +89,7 @@ defineExpose({ open })
       <div v-for="(project, i) in options" :id="'row-project-' + i" :key="project.id" role="option"
         :aria-selected="project.id === (task?.category_id || '')" :class="{ highlight: active === i }"
         @mousemove="active = i" @mousedown.prevent @click="choose(i)">
-        <span>{{ project.name }}</span><small v-if="project.shared">Общий</small>
+        <span>{{ project.name }}</span><SharedProjectIcon v-if="project.shared" />
         <svg v-if="project.id === (task?.category_id || '')" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="m4 12 5 5L20 6"/>
         </svg>
@@ -115,7 +113,6 @@ input { background:none; color:inherit; border:0; outline:0; min-width:0; flex:1
 [role=listbox] { overflow-y:auto; overscroll-behavior:contain }
 [role=option] { cursor:pointer; line-height:1.35 }
 span { flex:1; overflow-wrap:anywhere }
-small { padding:2px 6px; border-radius:5px; background:#ffffff0d; color:var(--color-text); font-size:11px }
 .highlight { background:var(--color-background-mute) }
 [aria-selected=true] { color:#8cecc8 }
 [aria-selected=true].highlight { background:#204e40 }

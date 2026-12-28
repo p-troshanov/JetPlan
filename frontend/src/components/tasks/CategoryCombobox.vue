@@ -3,7 +3,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Category } from '@/types'
-import { filterTaskCategories } from '@/utils/categorySearch'
+import SharedProjectIcon from './SharedProjectIcon.vue'
+import { taskProjectOptions } from '@/utils/categorySearch'
 
 const props = defineProps<{
   modelValue: string | ''
@@ -29,10 +30,10 @@ const effectiveQuery = computed(() => (
 ))
 
 const filteredCategories = computed(() => (
-  filterTaskCategories(props.categories, effectiveQuery.value)
+  taskProjectOptions(props.categories, props.modelValue, effectiveQuery.value)
 ))
 
-const optionsCount = computed(() => filteredCategories.value.length + 1)
+const optionsCount = computed(() => filteredCategories.value.length)
 
 const syncQuery = () => {
   query.value = selectedCategory.value?.name ?? ''
@@ -42,9 +43,7 @@ watch(() => [props.modelValue, props.categories] as const, syncQuery, { immediat
 
 const open = async () => {
   isOpen.value = true
-  activeIndex.value = selectedCategory.value
-    ? Math.max(1, filteredCategories.value.findIndex((category) => category.id === selectedCategory.value?.id) + 1)
-    : 0
+  activeIndex.value = 0
   await nextTick()
   input.value?.select()
 }
@@ -66,6 +65,7 @@ const onInput = () => {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
+  if (!optionsCount.value && event.key !== 'Escape') return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (!isOpen.value) {
@@ -82,10 +82,8 @@ const onKeydown = (event: KeyboardEvent) => {
     activeIndex.value = (activeIndex.value - 1 + optionsCount.value) % optionsCount.value
   } else if (event.key === 'Enter' && isOpen.value) {
     event.preventDefault()
-    const category = activeIndex.value === 0
-      ? null
-      : filteredCategories.value[activeIndex.value - 1] ?? null
-    selectCategory(category)
+    const category = filteredCategories.value[activeIndex.value]
+    if (category) selectCategory(category)
   } else if (event.key === 'Escape' && isOpen.value) {
     event.preventDefault()
     close()
@@ -115,7 +113,7 @@ const onFocusOut = (event: FocusEvent) => {
         aria-autocomplete="list"
         :aria-expanded="isOpen"
         :aria-controls="listboxId"
-        :aria-activedescendant="isOpen ? `${listboxId}-${activeIndex}` : undefined"
+        :aria-activedescendant="isOpen && optionsCount ? `${listboxId}-${activeIndex}` : undefined"
         autocomplete="off"
         placeholder="Найти проект"
         @focus="open"
@@ -141,26 +139,17 @@ const onFocusOut = (event: FocusEvent) => {
 
     <ul v-if="isOpen" :id="listboxId" class="category-combobox-options" role="listbox">
       <li
-        :id="`${listboxId}-0`"
-        role="option"
-        :aria-selected="modelValue === ''"
-        :class="{ active: activeIndex === 0, selected: modelValue === '' }"
-        @mouseenter="activeIndex = 0"
-        @mousedown.prevent="selectCategory(null)"
-      >
-        Без проекта
-      </li>
-      <li
         v-for="(category, index) in filteredCategories"
-        :id="`${listboxId}-${index + 1}`"
+        :id="`${listboxId}-${index}`"
         :key="category.id"
         role="option"
         :aria-selected="modelValue === category.id"
-        :class="{ active: activeIndex === index + 1, selected: modelValue === category.id }"
-        @mouseenter="activeIndex = index + 1"
+        :class="{ active: activeIndex === index, selected: modelValue === category.id }"
+        @mouseenter="activeIndex = index"
         @mousedown.prevent="selectCategory(category)"
       >
         <span>{{ category.name }}</span>
+        <SharedProjectIcon v-if="category.shared || category.guest" />
         <small v-if="category.subcategory">{{ category.subcategory }}</small>
       </li>
       <li v-if="filteredCategories.length === 0" class="category-combobox-empty" aria-disabled="true">
