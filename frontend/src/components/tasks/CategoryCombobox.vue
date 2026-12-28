@@ -1,17 +1,17 @@
 <!-- frontend/src/components/tasks/CategoryCombobox.vue -->
-<!-- Даёт доступный поиск и выбор категории при создании или редактировании задачи. -->
+<!-- Даёт доступный поиск и выбор проекта при создании или редактировании задачи. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Category } from '@/types'
 import { filterTaskCategories } from '@/utils/categorySearch'
 
 const props = defineProps<{
-  modelValue: number | ''
+  modelValue: string | ''
   categories: Category[]
 }>()
 
 const emit = defineEmits<{
-  'update:modelValue': [value: number | '']
+  'update:modelValue': [value: string | '']
 }>()
 
 const input = ref<HTMLInputElement | null>(null)
@@ -117,7 +117,7 @@ const onFocusOut = (event: FocusEvent) => {
         :aria-controls="listboxId"
         :aria-activedescendant="isOpen ? `${listboxId}-${activeIndex}` : undefined"
         autocomplete="off"
-        placeholder="Найти категорию"
+        placeholder="Найти проект"
         @focus="open"
         @click="open"
         @input="onInput"
@@ -127,8 +127,8 @@ const onFocusOut = (event: FocusEvent) => {
         v-if="modelValue !== ''"
         type="button"
         class="category-combobox-clear"
-        aria-label="Сбросить категорию"
-        title="Без категории"
+        aria-label="Сбросить проект"
+        title="Без проекта"
         @mousedown.prevent
         @click="selectCategory(null)"
       >
@@ -148,7 +148,7 @@ const onFocusOut = (event: FocusEvent) => {
         @mouseenter="activeIndex = 0"
         @mousedown.prevent="selectCategory(null)"
       >
-        Без категории
+        Без проекта
       </li>
       <li
         v-for="(category, index) in filteredCategories"

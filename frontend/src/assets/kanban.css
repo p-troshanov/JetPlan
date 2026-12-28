@@ -93,7 +93,7 @@
 }
 
 .kanban-mode-switch button:focus-visible,
-.kanban-edit:focus-visible,
+.kanban-card-action:focus-visible,
 .kanban-drag-handle:focus-visible,
 .kanban-error button:focus-visible {
   outline: 2px solid oklch(0.67 0.17 164);
@@ -155,7 +155,7 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(17rem, 19rem);
-  align-items: start;
+  align-items: stretch;
   gap: 1rem;
   width: 100%;
   min-width: 0;
@@ -172,6 +172,9 @@
 }
 
 .kanban-column {
+  display: flex;
+  flex-direction: column;
+  min-height: max(20rem, calc(100dvh - 13rem));
   min-width: 0;
   background: var(--color-background-soft);
   border: 1px solid var(--color-border);
@@ -227,6 +230,7 @@
 }
 
 .kanban-column-body {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -271,7 +275,7 @@
 }
 
 .kanban-drag-handle,
-.kanban-edit {
+.kanban-card-action {
   min-width: 2rem;
   min-height: 2rem;
   padding: 0;
@@ -284,18 +288,23 @@
 }
 
 .kanban-drag-handle:hover,
-.kanban-edit:hover {
+.kanban-card-action:hover {
   color: var(--color-text);
   background: var(--color-background-mute);
 }
 
-.kanban-edit {
-  width: auto;
-  margin-left: auto;
-  padding: 0 0.4rem;
-  font-size: 0.76rem;
-  font-weight: 650;
+.kanban-card-action {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   cursor: pointer;
+}
+
+.kanban-card-action:disabled,
+.kanban-drag-handle:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .kanban-priority-badge {
@@ -346,41 +355,21 @@
   overflow-wrap: anywhere;
 }
 
-.kanban-move-control {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.55rem;
-  padding-top: 0.55rem;
+.kanban-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
   border-top: 1px solid var(--color-border);
-  color: var(--color-text-light-2);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-.kanban-move-control select {
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0.35rem 1.6rem 0.35rem 0.5rem;
-  color: var(--color-text);
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  font: inherit;
-  font-size: 0.76rem;
-}
-
-.kanban-move-control select:focus-visible {
-  outline: 2px solid oklch(0.67 0.17 164);
-  outline-offset: 2px;
 }
 
 .kanban-column-empty {
+  flex: 1 0 auto;
+  pointer-events: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   min-height: 8.5rem;
-  padding: 1rem;
+  padding: 3.5rem 1rem 1rem;
   color: var(--color-text-light-2);
   border: 1px dashed var(--color-border-hover);
   border-radius: 8px;
@@ -447,13 +436,6 @@
     grid-auto-columns: minmax(82vw, 19rem);
   }
 
-  .kanban-move-control {
-    grid-template-columns: 1fr;
-  }
-
-  .kanban-move-control select {
-    min-height: 2.75rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

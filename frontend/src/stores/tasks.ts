@@ -13,10 +13,8 @@ export const useTasksStore = defineStore('tasks', () => {
   const filters = reactive(createDefaultTaskFilters())
 
   const getHeaders = () => {
-    const token = localStorage.getItem('access_token')
     return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     }
   }
 
@@ -38,15 +36,18 @@ export const useTasksStore = defineStore('tasks', () => {
     return fallback
   }
 
-  // === Категории ===
-  const fetchCategories = async () => {
+  // === Проекты ===
+  const fetchCategories = async (reportError = false) => {
     try {
       const res = await fetch('/api/categories', { headers: getHeaders() })
       handleUnauthorized(res.status)
       if (res.ok) {
         categories.value = await res.json()
+      } else if (reportError) {
+        throw new Error(await getApiError(res, 'Не удалось загрузить проекты'))
       }
     } catch (err) {
+      if (reportError) throw err
       console.error('Error fetching categories:', err)
     }
   }
@@ -63,14 +64,14 @@ export const useTasksStore = defineStore('tasks', () => {
       categories.value.push(newCat)
       return newCat
     }
-    throw new Error('Failed to create category')
+    throw new Error(await getApiError(res, 'Не удалось создать проект'))
   }
 
-  const updateCategory = async (id: number, name: string) => {
+  const updateCategory = async (id: string, name: string, notifications?: {notification_chat_id: string, notification_topic_input: string}, members?: string[]) => {
     const res = await fetch(`/api/categories/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify({ name })
+      body: JSON.stringify({ name, members, ...notifications, revision: categories.value.find(c => c.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
@@ -79,7 +80,7 @@ export const useTasksStore = defineStore('tasks', () => {
       if (index !== -1) {
         categories.value[index] = updatedCat
       }
-      // Синхронизируем название категории в уже загруженных задачах
+      // Синхронизируем название проекта в уже загруженных задачах
       tasks.value.forEach(t => {
         if (t.category_id === id && t.category) {
           t.category.name = updatedCat.name
@@ -87,25 +88,26 @@ export const useTasksStore = defineStore('tasks', () => {
       })
       return updatedCat
     }
-    throw new Error('Failed to update category')
+    throw new Error(await getApiError(res, 'Не удалось изменить проект'))
   }
 
-  const deleteCategory = async (id: number) => {
+  const deleteCategory = async (id: string) => {
     const res = await fetch(`/api/categories/${id}`, {
       method: 'DELETE',
-      headers: getHeaders()
+      headers: getHeaders(),
+      body: JSON.stringify({ revision: categories.value.find(c => c.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
       categories.value = categories.value.filter(c => c.id !== id)
-      // Очищаем удаленную категорию у загруженных задач
+      // Очищаем удаленную проект у загруженных задач
       tasks.value.forEach(t => {
         if (t.category_id === id) {
           t.category_id = undefined
           t.category = undefined
         }
       })
-    }
+    } else { throw new Error(await getApiError(res, 'Не удалось удалить проект')) }
   }
 
   // === Задачи ===
@@ -140,14 +142,14 @@ export const useTasksStore = defineStore('tasks', () => {
       tasks.value.push(newTask)
       return newTask
     }
-    throw new Error('Failed to create task')
+    throw new Error(await getApiError(res, 'Не удалось создать задачу'))
   }
 
-  const updateTask = async (id: number, taskData: Partial<Task>) => {
+  const updateTask = async (id: string, taskData: Partial<Task>) => {
     const res = await fetch(`/api/tasks/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify(taskData)
+      body: JSON.stringify({ ...taskData, revision: tasks.value.find(t => t.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
@@ -170,7 +172,7 @@ export const useTasksStore = defineStore('tasks', () => {
         updatedTask.category = null
       } else {
         const category = categories.value.find((item) => item.id === taskData.category_id)
-        if (!category) throw new Error('Категория больше недоступна')
+        if (!category) throw new Error('Проект больше недоступна')
         updatedTask.category = category
       }
     }
@@ -178,7 +180,7 @@ export const useTasksStore = defineStore('tasks', () => {
     return updatedTask
   }
 
-  const updateTaskOptimistically = async (id: number, taskData: Partial<Task>) => {
+  const updateTaskOptimistically = async (id: string, taskData: Partial<Task>) => {
     const index = tasks.value.findIndex((task) => task.id === id)
     if (index === -1) throw new Error('Задача больше недоступна')
 
@@ -200,42 +202,34 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  const deleteTask = async (id: number) => {
+  const deleteTask = async (id: string) => {
     const res = await fetch(`/api/tasks/${id}`, {
       method: 'DELETE',
-      headers: getHeaders()
+      headers: getHeaders(),
+      body: JSON.stringify({ revision: tasks.value.find(t => t.id === id)?.revision })
     })
     handleUnauthorized(res.status)
     if (res.ok) {
       tasks.value = tasks.value.filter(t => t.id !== id)
-    }
+    } else { throw new Error(await getApiError(res, 'Не удалось удалить задачу')) }
   }
 
-  const reorderTasks = async (taskIds: number[]) => {
-    // Оптимистичное обновление UI
-    const orderMap = new Map(taskIds.map((id, index) => [id, index]));
-    tasks.value.forEach(task => {
-      if (orderMap.has(task.id)) {
-        task.order_index = orderMap.get(task.id)!;
-      }
-    });
-    
-    // Сортируем массив локально, чтобы соответствовать новому order_index
-    tasks.value.sort((a, b) => a.order_index - b.order_index);
+  const fetchManualTaskOrder = async (): Promise<string[]> => {
+    const response = await fetch('/api/tasks/manual-order', { headers: getHeaders() })
+    handleUnauthorized(response.status)
+    if (!response.ok) throw new Error(await getApiError(response, 'Не удалось загрузить ручной порядок'))
+    return (await response.json()).task_ids
+  }
 
-    // Отправка на сервер
-    const res = await fetch('/api/tasks/reorder', {
+  const saveManualTaskOrder = async (taskIds: string[]): Promise<string[]> => {
+    const response = await fetch('/api/tasks/manual-order', {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify({ task_ids: taskIds })
-    });
-    
-    handleUnauthorized(res.status)
-    
-    if (!res.ok) {
-      // Если ошибка, заново запрашиваем задачи для синхронизации
-      await fetchTasks();
-    }
+      body: JSON.stringify({ task_ids: taskIds }),
+    })
+    handleUnauthorized(response.status)
+    if (!response.ok) throw new Error(await getApiError(response, 'Не удалось сохранить ручной порядок'))
+    return (await response.json()).task_ids
   }
 
   const sendAiQuery = async (query: string, localTime: string) => {
@@ -259,7 +253,7 @@ export const useTasksStore = defineStore('tasks', () => {
 
   return {
     tasks, categories, isLoading, error, filters,
-    fetchTasks, createTask, updateTask, updateTaskOptimistically, deleteTask, reorderTasks, sendAiQuery,
+    fetchTasks, createTask, updateTask, updateTaskOptimistically, deleteTask, fetchManualTaskOrder, saveManualTaskOrder, sendAiQuery,
     fetchCategories, createCategory, updateCategory, deleteCategory
   }
 })

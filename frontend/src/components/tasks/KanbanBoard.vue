@@ -1,6 +1,7 @@
 <!-- frontend/src/components/tasks/KanbanBoard.vue -->
-<!-- Группирует задачи по режиму канбана и сохраняет drag, keyboard и touch-перемещения. -->
+<!-- Группирует задачи по режиму канбана и поддерживает перетаскивание и действия с карточками. -->
 <script setup lang="ts">
+import { savingStatus, saveStatus } from '@/taskFeedback'
 import { computed, ref } from 'vue'
 import draggable from 'vuedraggable'
 import { useTasksStore } from '@/stores/tasks'
@@ -9,9 +10,8 @@ import {
   TASK_PRIORITIES,
   buildWeekDays,
   filterTasks,
-  isTaskInsideWeek,
+  getDueDateKey,
   moveDueAtToLocalDate,
-  toLocalDateKey,
   type KanbanMode,
   type TaskPriority,
 } from '@/utils/taskPlanning'
@@ -39,7 +39,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useTasksStore()
-const pendingTaskIds = ref<Set<number>>(new Set())
+const pendingTaskIds = ref<Set<string>>(new Set())
 const weekDays = computed(() => buildWeekDays(props.referenceDate))
 
 const visibleTasks = computed(() => filterTasks(store.tasks, store.filters, {
@@ -60,8 +60,8 @@ const getTaskColumnKey = (task: Task): string => {
   }
 
   if (!task.due_at) return 'date:none'
-  if (!isTaskInsideWeek(task, weekDays.value)) return 'date:outside'
-  return `date:${toLocalDateKey(new Date(task.due_at))}`
+  const dateKey = getDueDateKey(task.due_at)
+  return weekDays.value.some((day) => day.key === dateKey) ? `date:${dateKey}` : 'date:outside'
 }
 
 const columnDefinitions = computed<Omit<KanbanColumn, 'tasks'>[]>(() => {
@@ -76,25 +76,25 @@ const columnDefinitions = computed<Omit<KanbanColumn, 'tasks'>[]>(() => {
 
   if (props.mode === 'category') {
     return [
-      { key: 'category:none', title: 'Без категории', subtitle: 'входящие', acceptsDrop: true },
+      { key: 'category:none', title: 'Без проекта', subtitle: 'входящие', acceptsDrop: true },
       ...store.categories.map((category) => ({
         key: `category:${category.id}`,
         title: category.name,
-        subtitle: 'категория',
+        subtitle: 'проект',
         acceptsDrop: true,
       })),
     ]
   }
 
   return [
+    { key: 'date:none', title: 'Без даты', subtitle: 'можно запланировать', acceptsDrop: true },
     ...weekDays.value.map((day) => ({
       key: `date:${day.key}`,
       title: day.label,
       subtitle: day.shortLabel,
       acceptsDrop: true,
     })),
-    { key: 'date:none', title: 'Без даты', subtitle: 'можно запланировать', acceptsDrop: true },
-    { key: 'date:outside', title: 'Вне недели', subtitle: 'перенесите в ближайшие дни', acceptsDrop: false },
+    { key: 'date:outside', title: 'Вне диапазона', subtitle: 'перенесите в ближайшие дни', acceptsDrop: false },
   ]
 })
 
@@ -116,16 +116,16 @@ const getMovePatch = (task: Task, targetKey: string): Partial<Task> => {
 
   if (kind === 'category') {
     if (value === 'none') return { category_id: null }
-    const categoryId = Number(value)
+    const categoryId = value
     if (!store.categories.some((category) => category.id === categoryId)) {
-      throw new Error('Категория больше недоступна')
+      throw new Error('Проект больше недоступна')
     }
     return { category_id: categoryId }
   }
 
   if (kind === 'date') {
     if (value === 'none') return { due_at: null }
-    if (value === 'outside') throw new Error('Колонка «Вне недели» доступна только для просмотра')
+    if (value === 'outside') throw new Error('Колонка «Вне диапазона» доступна только для просмотра')
     if (!value) throw new Error('Некорректная дата назначения')
     return { due_at: moveDueAtToLocalDate(task.due_at, value) }
   }
@@ -133,8 +133,8 @@ const getMovePatch = (task: Task, targetKey: string): Partial<Task> => {
   throw new Error('Неизвестное назначение')
 }
 
-const moveTask = async (task: Task, targetKey: string) => {
-  if (getTaskColumnKey(task) === targetKey || pendingTaskIds.value.has(task.id)) return
+const runTaskAction = async (task: Task, action: () => Promise<unknown>, fallback: string) => {
+  if (pendingTaskIds.value.has(task.id)) return
 
   const nextPending = new Set(pendingTaskIds.value)
   nextPending.add(task.id)
@@ -142,10 +142,9 @@ const moveTask = async (task: Task, targetKey: string) => {
   emit('error', null)
 
   try {
-    const patch = getMovePatch(task, targetKey)
-    await store.updateTaskOptimistically(task.id, patch)
+    await action()
   } catch (error) {
-    emit('error', error instanceof Error ? error.message : 'Не удалось переместить задачу')
+    emit('error', error instanceof Error ? error.message : fallback)
   } finally {
     const remaining = new Set(pendingTaskIds.value)
     remaining.delete(task.id)
@@ -154,18 +153,23 @@ const moveTask = async (task: Task, targetKey: string) => {
 }
 
 const handleDrop = (event: DragEvent, targetKey: string) => {
-  const taskId = Number(event.item.dataset.taskId)
+  const taskId = event.item.dataset.taskId
   const task = store.tasks.find((item) => item.id === taskId)
-  if (task) void moveTask(task, targetKey)
+  if (task && getTaskColumnKey(task) !== targetKey) {
+    void runTaskAction(task, () => store.updateTaskOptimistically(task.id, getMovePatch(task, targetKey)),
+      'Не удалось переместить задачу')
+  }
 }
 
-const handleSelectMove = (task: Task, event: Event) => {
-  const select = event.currentTarget as HTMLSelectElement
-  void moveTask(task, select.value)
+const completeTask = (task: Task) => {
+  if (task.status !== 'pending') return
+  void runTaskAction(task, () => saveStatus(task.id, task.description, () => store.updateTask(task.id, { status: 'completed' })),
+    'Не удалось завершить задачу')
 }
 
 const formatTaskDate = (dueAt?: string | null) => {
   if (!dueAt) return 'Без даты'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) return new Date(dueAt+'T00:00:00').toLocaleDateString('ru-RU')
   return new Date(dueAt).toLocaleString('ru-RU', {
     day: '2-digit',
     month: 'short',
@@ -219,7 +223,7 @@ const getPriorityLabel = (priority: string) => (
             :aria-busy="pendingTaskIds.has(task.id)"
           >
             <div class="kanban-card-topline">
-              <button class="kanban-drag-handle" type="button" title="Перетащить задачу" aria-label="Перетащить задачу">
+              <button class="kanban-drag-handle" type="button" :disabled="pendingTaskIds.has(task.id)" title="Перетащить задачу" aria-label="Перетащить задачу">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle>
                   <circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle>
@@ -229,34 +233,43 @@ const getPriorityLabel = (priority: string) => (
               <span class="kanban-priority-badge" :class="`priority-${task.priority}`">
                 {{ getPriorityLabel(task.priority) }}
               </span>
-              <button class="kanban-edit" type="button" @click="$emit('edit', task)">Изменить</button>
             </div>
 
             <p class="kanban-card-title" :title="task.description">{{ task.description }}</p>
 
             <div class="kanban-card-meta">
               <span>{{ formatTaskDate(task.due_at) }}</span>
-              <span>{{ task.category?.name || 'Без категории' }}</span>
+              <span>{{ task.category?.name || 'Без проекта' }}</span>
             </div>
 
-            <label class="kanban-move-control">
-              <span>Переместить</span>
-              <select
-                :value="column.key"
+            <div class="kanban-card-actions">
+              <button
+                class="kanban-card-action"
+                type="button"
+                title="Редактировать задачу"
+                :aria-label="`Редактировать задачу «${task.description}»`"
                 :disabled="pendingTaskIds.has(task.id)"
-                :aria-label="`Переместить задачу «${task.description}»`"
-                @change="handleSelectMove(task, $event)"
+                @click="emit('edit', task)"
               >
-                <option
-                  v-for="target in columnDefinitions"
-                  :key="target.key"
-                  :value="target.key"
-                  :disabled="!target.acceptsDrop"
-                >
-                  {{ target.title }}
-                </option>
-              </select>
-            </label>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9M16 4a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button
+                v-if="task.status === 'pending'"
+                class="kanban-card-action status-action"
+                :aria-busy="savingStatus.has(task.id)"
+                type="button"
+                title="Отметить выполненной"
+                :aria-label="`Отметить задачу «${task.description}» выполненной`"
+                :disabled="pendingTaskIds.has(task.id)"
+                @click="completeTask(task)"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m4 12 5 5L20 6" />
+                </svg>
+              </button>
+            </div>
           </article>
         </template>
 

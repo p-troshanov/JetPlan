@@ -13,3 +13,20 @@ app.use(createPinia())
 app.use(router)
 
 app.mount('#app')
+
+// Новая сборка или перезапуск API автоматически обновляет открытую страницу.
+let loadedVersion = ''
+setInterval(async () => {
+  try {
+    const response = await fetch('/api/version', { cache: 'no-store' })
+    if (!response.ok) return
+    const { version } = await response.json()
+    if (loadedVersion && loadedVersion !== version) {
+      // Не прерываем ввод в форме: обновление произойдёт после выхода из поля.
+      const active = document.activeElement
+      if (document.querySelector('#task-modal-title') || active?.matches('input, textarea, [contenteditable="true"]')) return
+      window.location.reload()
+    }
+    loadedVersion = version
+  } catch { /* API кратковременно недоступен при перезапуске. */ }
+}, 3000)

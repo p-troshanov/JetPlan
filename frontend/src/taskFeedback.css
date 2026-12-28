@@ -1,0 +1,31 @@
+button.status-action {
+  transition: background-color .12s, color .12s, transform .12s;
+  touch-action: manipulation;
+}
+button.status-action:hover:enabled { color: #07875d; background: #10b98120; }
+button.status-action:active:enabled, button.status-action[aria-busy="true"] {
+  color: white; background: #087951; transform: scale(.9); opacity: 1;
+}
+button.status-action[aria-busy="true"] { cursor: progress; }
+.status-action[aria-busy="true"] svg { display: none; }
+.status-action[aria-busy="true"]::before {
+  content: ''; display: inline-block; width: 14px; height: 14px; border: 2px solid #fff6;
+  border-top-color: white; border-radius: 50%; animation: status-spin .7s linear infinite;
+}
+.status-notice {
+  position: fixed; z-index: 9999; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%;
+  transform: translateX(-50%); pointer-events: none; width: max-content; max-width: min(390px, 92vw);
+  display: flex; align-items: center; gap: 12px; background: #18372e; color: white;
+  padding: 12px 18px; border-radius: 14px; border: 1px solid #ffffff26;
+  box-shadow: 0 6px 24px #0003; animation: status-in .18s ease-out;
+}
+.status-notice.failed { background: #782f32; }
+.status-notice > span { flex: none; border-radius: 50%; background: #87e7bc; color: #12392a; width: 26px; text-align: center; line-height: 26px; font-weight: 700; }
+.status-notice.failed > span { background: #ffd6d6; color: #782f32; }
+.status-notice div { min-width: 0; font-size: 15px; font-weight: 600; }
+.status-notice small { display: block; opacity: .84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes status-spin { to { transform: rotate(360deg); } }
+@keyframes status-in { from { opacity: 0; transform: translate(-50%,8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .status-notice, button.status-action, .status-action[aria-busy="true"]::before { animation: none; transition: none; }
+}

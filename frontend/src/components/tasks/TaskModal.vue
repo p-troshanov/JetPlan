@@ -1,7 +1,7 @@
 <!-- frontend/src/components/tasks/TaskModal.vue -->
-<!-- Создаёт и редактирует задачу, включая срок, категорию и напоминание. -->
+<!-- Создаёт и редактирует задачу, включая срок, проект и напоминание. -->
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import type { Task } from '@/types'
 import { TASK_PRIORITIES } from '@/utils/taskPlanning'
@@ -11,14 +11,59 @@ const props = defineProps<{
   taskToEdit?: Task | null
 }>()
 
-const emit = defineEmits(['close', 'saved'])
+const emit = defineEmits(['close', 'saved', 'refresh'])
 const store = useTasksStore()
 
+const saveError = ref('')
+const imageError = ref('')
+const imageIds = ref<string[]>([])
+const uploading = ref(false)
+const imagesUrl = props.taskToEdit ? '/api/tasks/' + encodeURIComponent(props.taskToEdit.id) + '/images' : ''
+
+async function imageRequest(options?: RequestInit) {
+  const response = await fetch(imagesUrl, options)
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.detail || 'Не удалось получить вложения')
+  return data
+}
+
+onMounted(async () => {
+  if (!props.taskToEdit?.has_images) return
+  try {
+    const savedIds: string[] = await imageRequest()
+    imageIds.value = [...new Set([...savedIds, ...imageIds.value])]
+  } catch {
+    imageError.value = 'Не удалось загрузить список вложений. Открой задачу снова.'
+  }
+})
+
+async function pasteImages(event: ClipboardEvent) {
+  if (!imagesUrl || !event.clipboardData) return
+  const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'))
+  if (!files.length) return
+  if (!event.clipboardData.getData('text/plain')) event.preventDefault()
+  if (uploading.value) return
+  uploading.value = true
+  imageError.value = ''
+  try {
+    for (const file of files) {
+      if (file.size > 8 * 1024 * 1024) throw new Error('Изображение больше 8 МБ')
+      const { id } = await imageRequest({ method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+      if (!imageIds.value.includes(id)) imageIds.value.push(id)
+    }
+  } catch (error) {
+    imageError.value = error instanceof Error ? error.message : 'Не удалось прикрепить изображение'
+  } finally {
+    uploading.value = false
+    emit('refresh')
+  }
+}
+const saving = ref(false)
 const descInput = ref<HTMLTextAreaElement | null>(null)
 
-const formData = ref({
+const emptyTask = () => ({
   description: '',
-  category_id: '' as number | '',
+  category_id: '' as string | '',
   due_date: '',
   due_time: '',
   priority: 'medium',
@@ -28,17 +73,77 @@ const formData = ref({
   recurrence_rule: ''
 })
 
+const formData = ref(emptyTask())
+
+const weekdays = ['MO','TU','WE','TH','FR','SA','SU']
+const labels = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
+const units: Record<string,string> = { DAILY:'дн.', WEEKLY:'нед.', MONTHLY:'мес.', YEARLY:'г.' }
+const freq = ref('')
+const interval = ref(1)
+const days = ref<string[]>([])
+const monthDay = ref(0)
+function loadRepeat(rule = '') {
+  const fields = new URLSearchParams(rule.replace(/^RRULE:/,'').replaceAll(';','&'))
+  freq.value = fields.get('FREQ') || ''
+  interval.value = Number(fields.get('INTERVAL') || 1)
+  days.value = fields.get('BYDAY')?.split(',') || []
+  monthDay.value = Number(fields.get('BYMONTHDAY') || 0)
+}
+const rule = computed(() => {
+  if (!freq.value) return ''
+  let value = 'FREQ=' + freq.value
+  if (interval.value !== 1) value += ';INTERVAL=' + interval.value
+  if (freq.value === 'WEEKLY' && days.value.length) value += ';BYDAY=' + weekdays.filter(d => days.value.includes(d)).join(',')
+  if (freq.value === 'MONTHLY' && monthDay.value) value += ';BYMONTHDAY=' + monthDay.value
+  return value
+})
+const firstDate = computed(() => {
+  const start = formData.value.due_date
+  if (!start || !freq.value || (props.taskToEdit && rule.value === props.taskToEdit.recurrence_rule && start === originalDate.value)) return start
+  const d = new Date(start + 'T00:00:00Z')
+  if (freq.value === 'WEEKLY' && days.value.length) {
+    for (let n=0; n<7 && !days.value.includes(weekdays[(d.getUTCDay()+6)%7]!); n++) d.setUTCDate(d.getUTCDate()+1)
+  }
+  if (freq.value === 'MONTHLY' && monthDay.value) {
+    const target = monthDay.value
+    if (d.getUTCDate() > target) d.setUTCMonth(d.getUTCMonth()+1,1)
+    d.setUTCMonth(d.getUTCMonth()+1,0)
+    d.setUTCDate(Math.min(target,d.getUTCDate()))
+  }
+  return d.toISOString().slice(0,10)
+})
+const originalDate = ref('')
+function setFrequency(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  loadRepeat()
+  freq.value = value
+  if (value && !formData.value.due_date) {
+    formData.value.due_date = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Samara'}).format(new Date())
+  }
+  const start = new Date(formData.value.due_date+'T00:00:00Z')
+  if (value === 'WEEKLY') days.value = [weekdays[(start.getUTCDay()+6)%7]!]
+  if (value === 'MONTHLY') monthDay.value = start.getUTCDate()
+}
+
 const handleEsc = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {
     emit('close')
   }
 }
 
+let manualHeight = 0
+let lastHeight = ''
+
 const adjustHeight = () => {
-  if (descInput.value) {
-    descInput.value.style.height = 'auto'
-    descInput.value.style.height = `${descInput.value.scrollHeight}px`
-  }
+  const input = descInput.value
+  if (!input) return
+  // Браузер меняет inline-высоту при перетаскивании за угол.
+  if (input.style.height !== lastHeight) manualHeight = input.offsetHeight
+  input.style.height = 'auto'
+  const borders = input.offsetHeight - input.clientHeight
+  const autoHeight = Math.min(input.scrollHeight + borders, 250)
+  input.style.height = `${Math.max(manualHeight, autoHeight)}px`
+  lastHeight = input.style.height
 }
 
 const showNativePicker = (event: MouseEvent) => {
@@ -69,17 +174,12 @@ onMounted(async () => {
       const offset = d.getTimezoneOffset() * 60000
       const localIso = new Date(d.getTime() - offset).toISOString()
       formData.value.due_date = localIso.slice(0, 10)
-      formData.value.due_time = localIso.slice(11, 16)
+      formData.value.due_time = props.taskToEdit.due_date ? '' : localIso.slice(11, 16)
     }
-  } else {
-    // Подставляем текущую дату
-    const now = new Date()
-    const offset = now.getTimezoneOffset() * 60000
-    const localIso = new Date(now.getTime() - offset).toISOString()
-    formData.value.due_date = localIso.slice(0, 10)
-    formData.value.due_time = localIso.slice(11, 16)
   }
   
+  originalDate.value = formData.value.due_date
+  loadRepeat(formData.value.recurrence_rule)
   await nextTick()
   if (descInput.value) {
     descInput.value.focus()
@@ -91,20 +191,28 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleEsc)
 })
 
-const saveTask = async () => {
-  if (!formData.value.description.trim()) return
+const saveTask = async (another = false) => {
+  if (saving.value || !formData.value.description.trim()) return
+  if (freq.value && (!Number.isInteger(interval.value) || interval.value < 1 || interval.value > 9999)) {
+    saveError.value = 'Укажи интервал от 1 до 9999'
+    return
+  }
+  saving.value = true
+  saveError.value = ''
 
-  const payload: any = { ...formData.value }
+  const category_id = formData.value.category_id
+  const due_date = firstDate.value
+  const payload: any = { ...formData.value, due_date, recurrence_rule: rule.value }
   if (payload.category_id === '') payload.category_id = null
   
-  if (payload.due_date) {
-    const timeStr = payload.due_time || '00:00'
-    payload.due_at = new Date(`${payload.due_date}T${timeStr}`).toISOString()
+  if (payload.due_date && payload.due_time) {
+    payload.due_at = new Date(`${payload.due_date}T${payload.due_time}`).toISOString()
+    payload.due_date = null
   } else {
     payload.due_at = null
   }
   
-  delete payload.due_date
+  if (!payload.due_date) payload.due_date = null
   delete payload.due_time
 
   if (payload.recurrence_rule === '') payload.recurrence_rule = null
@@ -117,30 +225,49 @@ const saveTask = async () => {
       await store.updateTask(props.taskToEdit.id, payload)
     } else {
       await store.createTask(payload)
+      if (another) {
+        emit('refresh')
+        loadRepeat()
+        formData.value = { ...emptyTask(), category_id, due_date }
+        await nextTick()
+        adjustHeight()
+        descInput.value?.focus()
+        return
+      }
     }
     emit('saved')
   } catch (e) {
-    console.error(e)
-  }
+    saveError.value = e instanceof Error ? e.message : String(e)
+  } finally { saving.value = false }
 }
 
 const deleteTask = async () => {
   if (props.taskToEdit && confirm('Точно удалить задачу?')) {
-    await store.deleteTask(props.taskToEdit.id)
-    emit('saved')
+    try {
+      await store.deleteTask(props.taskToEdit.id)
+      emit('saved')
+    } catch (e) { saveError.value = e instanceof Error ? e.message : String(e) }
   }
 }
 </script>
 
 <template>
   <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" @paste="pasteImages">
       <div class="modal-header">
         <h2 id="task-modal-title">{{ taskToEdit ? 'Редактировать задачу' : 'Новая задача' }}</h2>
         <button class="close-btn" type="button" aria-label="Закрыть" @click="$emit('close')" title="Закрыть (Esc)">&times;</button>
       </div>
 
-      <div class="modal-body">
+      <div class="modal-body"><p v-if="saveError" role="alert">{{saveError}}</p>
+        <div v-if="imagesUrl">
+          <p class="modal-hint">Вставь изображение из буфера обмена. Оно прикрепится сразу.</p>
+          <p v-if="uploading" role="status">Прикрепляю изображение…</p>
+          <p v-if="imageError" role="alert">{{ imageError }}</p>
+          <a v-for="(id, index) in imageIds" :key="id" :href="imagesUrl + '/' + id" target="_blank" rel="noopener">
+            <img :src="imagesUrl + '/' + id" :alt="'Вложение ' + (index + 1)" width="96" height="72" style="object-fit: contain; margin-inline-end: 8px" />
+          </a>
+        </div>
         <div class="filter-group">
           <label>Текст задачи</label>
           <textarea 
@@ -150,13 +277,13 @@ const deleteTask = async () => {
             rows="1" 
             required
             @input="adjustHeight"
-            @keydown.ctrl.enter="saveTask"
-            @keydown.meta.enter="saveTask"
+            @keydown.ctrl.enter="saveTask()"
+            @keydown.meta.enter="saveTask()"
           ></textarea>
         </div>
 
         <div class="filter-group">
-          <label>Категория</label>
+          <label>Проект</label>
           <CategoryCombobox v-model="formData.category_id" :categories="store.categories" />
         </div>
 
@@ -179,14 +306,35 @@ const deleteTask = async () => {
         </div>
 
         <div class="filter-group">
-          <label>Повтор (Регулярность)</label>
-          <select v-model="formData.recurrence_rule" class="form-control">
-            <option value="">Без повтора</option>
-            <option value="FREQ=DAILY">Каждый день</option>
-            <option value="FREQ=WEEKLY">Каждую неделю</option>
-            <option value="FREQ=MONTHLY">Каждый месяц</option>
-            <option value="FREQ=YEARLY">Каждый год</option>
-          </select>
+          <label for="frequency">Повтор</label>
+          <div class="repeat-row">
+            <select id="frequency" :value="freq" @change="setFrequency" class="form-control">
+              <option value="">Без повтора</option>
+              <option value="DAILY">Каждый день</option>
+              <option value="WEEKLY">Каждую неделю</option>
+              <option value="MONTHLY">Каждый месяц</option>
+              <option value="YEARLY">Каждый год</option>
+            </select>
+            <template v-if="freq">
+              <span>Раз в</span>
+              <input aria-label="Интервал" class="form-control" type="number" min="1" max="9999" v-model.number="interval">
+              <span>{{ units[freq] }}</span>
+            </template>
+          </div>
+          <div v-if="freq==='WEEKLY'" class="week" role="group" aria-label="Дни недели">
+            <button type="button" v-for="(day,i) in weekdays" :key="day" :aria-pressed="days.includes(day)"
+              @click="days = days.includes(day) ? days.filter(d=>d!==day) : [...days,day]">{{ labels[i] }}</button>
+          </div>
+          <div v-if="freq==='MONTHLY'" class="repeat-row">
+            <label for="monthday">Число месяца</label>
+            <select id="monthday" class="form-control" v-model.number="monthDay">
+              <option :value="0">По сроку</option>
+              <option v-for="n in 31" :key="n" :value="n">{{n}}</option>
+            </select>
+          </div>
+          <small v-if="freq==='MONTHLY' && monthDay>28">В коротком месяце — в последний день.</small>
+          <small v-if="freq==='WEEKLY' && !days.length">День недели определяется по сроку.</small>
+          <small v-if="firstDate !== formData.due_date">Первая дата — {{ firstDate.split('-').reverse().join('.') }}</small>
         </div>
 
         <div class="filter-group">
@@ -221,14 +369,15 @@ const deleteTask = async () => {
 
       <div class="modal-footer-container">
         <div class="modal-footer">
-          <div class="modal-delete-slot">
+          <div v-if="taskToEdit" class="modal-delete-slot">
             <button v-if="taskToEdit" class="btn btn-danger modal-delete-button" type="button" @click="deleteTask" title="Удалить" aria-label="Удалить задачу">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
             </button>
           </div>
-          <div class="modal-footer-actions">
+          <div class="modal-footer-actions" :class="{ creating: !taskToEdit }">
             <button class="btn btn-secondary" type="button" @click="$emit('close')">Отмена</button>
-            <button class="btn btn-primary" type="button" @click="saveTask">Сохранить</button>
+            <button v-if="!taskToEdit" class="btn btn-secondary" type="button" :disabled="saving || !formData.description.trim()" title="Создать и добавить ещё одну задачу с тем же проектом и датой" @click="saveTask(true)">Создать +</button>
+            <button class="btn btn-primary" type="button" :disabled="saving" @click="saveTask()">{{saving ? 'Сохранение…' : 'Сохранить'}}</button>
           </div>
         </div>
         <div class="modal-hint">Ctrl+Enter для сохранения</div>
@@ -236,3 +385,20 @@ const deleteTask = async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.creating { margin-left:auto; flex-wrap:wrap; justify-content:flex-end; }
+@media (max-width:720px) {
+  .modal-footer-actions.creating { gap:5px; }
+  .modal-footer-actions.creating .btn { flex:1 0 auto; width:auto; padding-inline:6px; white-space:nowrap; font-size:14px; }
+}
+.repeat-row {display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+.repeat-row .form-control {min-width:0;width:auto;flex:1;padding:6px;font-size:14px;height:36px}
+.repeat-row input.form-control {flex:0 0 52px}
+.week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week button {cursor:pointer;border:1px solid var(--color-border);border-radius:8px;color:inherit;background:var(--color-background-mute);padding:0;height:36px}
+.week button[aria-pressed=true] {background:#65dbb1;color:#10271e;font-weight:700}
+.modal-body {gap:10px}
+.modal-header {margin-bottom:12px}
+@media(max-width:720px){.task-datetime-row {flex-direction:row}.task-datetime-row input {width:0;flex:1;padding-inline:5px}}
+</style>

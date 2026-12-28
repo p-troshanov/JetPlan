@@ -38,9 +38,9 @@ const store = useTasksStore()
     </div>
 
     <div class="filter-group">
-      <label :for="`${idPrefix}-category`">Категория</label>
+      <label :for="`${idPrefix}-category`">Проект</label>
       <select :id="`${idPrefix}-category`" v-model="store.filters.selectedCategoryId" class="form-control">
-        <option value="">Все категории</option>
+        <option value="">Все проекты</option>
         <option v-for="category in store.categories" :key="category.id" :value="category.id">
           {{ category.name }}
         </option>

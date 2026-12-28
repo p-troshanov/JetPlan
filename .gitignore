@@ -1,25 +1,43 @@
-# .gitignore
-# Узлы и зависимости
-node_modules/
+# Only publish the planner application and its runtime dependencies.
+/*
+!/.gitignore
+!/README.md
+!/frontend/
+!/companion/
+!/planner_server/
+/companion/*
+!/companion/__init__.py
+!/companion/core.py
+!/companion/debts.py
+!/companion/domains.py
+!/companion/memory.py
+!/companion/planner_remote.py
+!/companion/planning.py
+!/companion/scheduler.py
+!/companion/telegram.py
+!/companion/web.py
+/planner_server/*
+!/planner_server/*.py
+!/planner_server/Containerfile
+/frontend/*
+!/frontend/src/
+!/frontend/public/
+!/frontend/index.html
+!/frontend/env.d.ts
+!/frontend/package*.json
+!/frontend/tsconfig*.json
+!/frontend/vite.config.ts
+node_modules
 dist/
-dist-ssr/
-*.local
-**/.gemini_backups
-
-# Python
 __pycache__/
-*.py[cod]
-*$py.class
-venv/
-.env
-
-# IDE и ОС
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-.DS_Store
-Thumbs.db
+*.pyc
+.env*
+*.local
+*.sqlite*
+*.db
+*.log
+*.key
+*.pem
+secrets/
+config/
+backups/

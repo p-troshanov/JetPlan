@@ -17,14 +17,14 @@ export interface TaskFilters {
   hideFutureTasks: boolean
   showOnlyOverdue: boolean
   selectedDate: string
-  selectedCategoryId: number | ''
+  selectedCategoryId: string | ''
   selectedPriority: TaskPriority | ''
   selectedStatus: TaskStatusFilter
 }
 
 export interface TaskFilterOptions {
   ignoreHideFuture?: boolean
-  manualSort?: boolean
+  manualOrder?: readonly string[]
   now?: Date
 }
 
@@ -61,7 +61,7 @@ const startOfLocalDay = (date: Date): Date => {
 
 const getTaskTimestamp = (task: Task): number => {
   const source = task.due_at || task.created_at
-  const timestamp = new Date(source).getTime()
+  const timestamp = new Date(/^\d{4}-\d{2}-\d{2}$/.test(source) ? source + 'T00:00:00' : source).getTime()
   return Number.isNaN(timestamp) ? 0 : timestamp
 }
 
@@ -75,18 +75,14 @@ export const filterTasks = (
   const normalizedSearch = filters.searchQuery.trim().toLocaleLowerCase('ru-RU')
 
   if (filters.hideFutureTasks && !filters.showOnlyOverdue && !options.ignoreHideFuture) {
-    const today = startOfLocalDay(now).getTime()
-    result = result.filter((task) => {
-      if (!task.due_at) return true
-      const dueDate = new Date(task.due_at)
-      return !Number.isNaN(dueDate.getTime()) && startOfLocalDay(dueDate).getTime() <= today
-    })
+    const today = toLocalDateKey(now)
+    result = result.filter((task) => !task.due_at || getDueDateKey(task.due_at) <= today)
   }
 
   if (filters.showOnlyOverdue) {
     result = result.filter((task) => (
       Boolean(task.due_at)
-      && new Date(task.due_at as string).getTime() < now.getTime()
+      && (task.due_date ? task.due_date < toLocalDateKey(now) : new Date(task.due_at as string).getTime() < now.getTime())
       && task.status !== 'completed'
     ))
   }
@@ -94,7 +90,7 @@ export const filterTasks = (
   if (filters.selectedDate) {
     result = result.filter((task) => (
       Boolean(task.due_at)
-      && toLocalDateKey(new Date(task.due_at as string)) === filters.selectedDate
+      && getDueDateKey(task.due_at as string) === filters.selectedDate
     ))
   }
 
@@ -116,11 +112,12 @@ export const filterTasks = (
     ))
   }
 
-  if (options.manualSort && !filters.showOnlyOverdue) {
-    return result.sort((left, right) => left.order_index - right.order_index)
-  }
-
+  const ranks = new Map((options.manualOrder ?? []).map((id, rank) => [id, rank]))
   return result.sort((left, right) => {
+    const manualDifference = (ranks.get(left.id) ?? ranks.size) - (ranks.get(right.id) ?? ranks.size)
+    if (manualDifference) return manualDifference
+    const datedDifference = Number(Boolean(right.due_at)) - Number(Boolean(left.due_at))
+    if (datedDifference) return datedDifference
     const dateDifference = getTaskTimestamp(right) - getTaskTimestamp(left)
     if (dateDifference !== 0) return dateDifference
     return (priorityWeight[right.priority] || 0) - (priorityWeight[left.priority] || 0)
@@ -130,15 +127,14 @@ export const filterTasks = (
 export const buildWeekDays = (startDate: Date = new Date()): WeekDay[] => {
   const start = startOfLocalDay(startDate)
 
-  return Array.from({ length: 7 }, (_, index) => {
+  const relativeLabels = ['Вчера', 'Сегодня', 'Завтра', 'Послезавтра']
+  return Array.from({ length: 6 }, (_, index) => {
     const date = new Date(start)
-    date.setDate(start.getDate() + index)
+    date.setDate(start.getDate() + index - 1)
 
     return {
       key: toLocalDateKey(date),
-      label: index === 0
-        ? 'Сегодня'
-        : date.toLocaleDateString('ru-RU', { weekday: 'long' }),
+      label: relativeLabels[index] ?? date.toLocaleDateString('ru-RU', { weekday: 'long' }),
       shortLabel: date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' }),
     }
   })
@@ -148,6 +144,7 @@ export const moveDueAtToLocalDate = (
   currentDueAt: string | null | undefined,
   targetDateKey: string,
 ): string => {
+  if (!currentDueAt || /^\d{4}-\d{2}-\d{2}$/.test(currentDueAt)) return targetDateKey
   const [year, month, day] = targetDateKey.split('-').map(Number)
   if (!year || !month || !day) throw new Error('Некорректная дата назначения')
 
@@ -167,9 +164,7 @@ export const moveDueAtToLocalDate = (
   return target.toISOString()
 }
 
-export const isTaskInsideWeek = (task: Task, weekDays: WeekDay[]): boolean => {
-  if (!task.due_at) return false
-  const taskDate = new Date(task.due_at)
-  if (Number.isNaN(taskDate.getTime())) return false
-  return weekDays.some((day) => day.key === toLocalDateKey(taskDate))
+export const getDueDateKey = (dueAt: string): string => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) return dueAt
+  return toLocalDateKey(new Date(dueAt))
 }

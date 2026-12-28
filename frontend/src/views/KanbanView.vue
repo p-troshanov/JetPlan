@@ -24,14 +24,14 @@ let pollInterval: ReturnType<typeof setInterval> | undefined
 
 const modes: Array<{ value: KanbanMode; label: string }> = [
   { value: 'priority', label: 'Приоритет' },
-  { value: 'category', label: 'Категория' },
+  { value: 'category', label: 'Проект' },
   { value: 'date', label: 'Дата' },
 ]
 
 const modeDescription = computed(() => {
   if (mode.value === 'priority') return 'Переносите задачи между высоким, средним и низким приоритетом.'
-  if (mode.value === 'category') return 'Распределяйте задачи по доступным категориям или оставляйте во входящих.'
-  return 'Планируйте ближайшие семь локальных дней. Время задачи сохраняется, а задача без срока получает 09:00.'
+  if (mode.value === 'category') return 'Распределяйте задачи по доступным проектам или оставляйте во входящих.'
+  return 'Планируйте ближайшие семь локальных дней. Время задачи сохраняется, для задачи без срока назначается только дата.'
 })
 
 const visibleTaskCount = computed(() => filterTasks(store.tasks, store.filters, {
@@ -130,7 +130,7 @@ const closeTaskModal = () => {
       </div>
 
       <div v-if="boardError" class="kanban-error" role="alert">
-        <span>{{ boardError }}. Предыдущее положение задачи восстановлено.</span>
+        <span>{{ boardError }}</span>
         <button type="button" aria-label="Закрыть сообщение" @click="boardError = null">×</button>
       </div>
 
@@ -155,6 +155,7 @@ const closeTaskModal = () => {
       :task-to-edit="editingTask"
       @close="closeTaskModal"
       @saved="closeTaskModal"
+      @refresh="store.fetchTasks(true)"
     />
   </main>
 </template>

@@ -1,0 +1,68 @@
+"""Постраничная выдача уже доступных пользователю задач списка."""
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+PAGE_SIZE = 50
+
+
+def task_page(tasks, order, body):
+    offset = body.get('offset', 0)
+    if type(offset) is not int or offset < 0 or offset % PAGE_SIZE:
+        raise ValueError('Некорректная позиция списка')
+    try:
+        zone = ZoneInfo(body.get('zone') or 'UTC')
+    except ZoneInfoNotFoundError:
+        zone = timezone.utc
+    now = datetime.now(zone)
+    today = now.date().isoformat()
+    filters = body.get('filters', {})
+    query = filters.get('searchQuery', '').strip().lower()
+    status = filters.get('selectedStatus', 'pending')
+    active = {task['id'] for task in tasks}
+    order = [key for key in order if key in active]
+    ranks = {key: i for i, key in enumerate(order)}
+    weights = {'high': 3, 'medium': 2, 'low': 1}
+    rows = []
+    for task in tasks:
+        if status != 'all' and task['status'] != status:
+            continue
+        if filters.get('selectedCategoryId') and task.get('category_id') != filters['selectedCategoryId']:
+            continue
+        if filters.get('selectedPriority') and task['priority'] != filters['selectedPriority']:
+            continue
+        if query and query not in task['description'].lower():
+            continue
+        due = task.get('due_at')
+        source = due or task.get('created_at')
+        try:
+            stamp = datetime.fromisoformat(source.replace('Z', '+00:00'))
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=zone)
+            day = stamp.astimezone(zone).date().isoformat() if due else ''
+            timestamp = stamp.timestamp()
+        except (ValueError, AttributeError, OverflowError):
+            day, timestamp = '', 0
+        if filters.get('showOnlyOverdue'):
+            if not due or task['status'] == 'completed':
+                continue
+            if (task['due_date'] >= today if task.get('due_date') else timestamp >= now.timestamp()):
+                continue
+        elif filters.get('hideFutureTasks', True) and day > today:
+            continue
+        if filters.get('selectedDate') and day != filters['selectedDate']:
+            continue
+        key = (ranks.get(task['id'], len(ranks)), not due, -timestamp, -weights.get(task['priority'], 0))
+        rows.append((key, task))
+    rows.sort(key=lambda entry: entry[0])
+    items = [row[1] for row in rows]
+    version = sha256(json.dumps([order, items], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+    if offset and body.get('version') != version:
+        return {'changed': True}
+    if not offset and body.get('version') == version:
+        return {'unchanged': True}
+    result = {'tasks': items[offset:offset + PAGE_SIZE], 'total': len(items), 'version': version}
+    if not offset:
+        result['order'] = order
+    return result

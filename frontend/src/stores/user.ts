@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
 export interface UserProfile {
-  id: number;
+  id: string;
   username: string;
   first_name?: string;
   last_name?: string;
@@ -14,8 +14,9 @@ export interface UserProfile {
   stt_provider?: 'groq';
   stt_api_key_configured: boolean;
   task_hotkey?: string;
+  is_owner?: boolean;
   auto_postpone_overdue?: boolean;
-  telegram_id?: number;
+  telegram_id?: string;
 }
 
 export interface UserProfileUpdate {
@@ -39,16 +40,13 @@ export const useUserStore = defineStore('user', () => {
   const profile = ref<UserProfile | null>(null)
   
   const getHeaders = () => {
-    const token = localStorage.getItem('access_token')
     return {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+
     }
   }
 
   const fetchProfile = async () => {
-    const token = localStorage.getItem('access_token')
-    if (!token) return
 
     try {
       const res = await fetch('/api/auth/me', { headers: getHeaders() })

@@ -1,0 +1,7 @@
+FROM docker.io/library/python:3.13-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY companion /app/companion
+COPY planner_server /app/planner_server
+COPY frontend/dist /app/frontend/dist
+CMD ["python", "-B", "-m", "planner_server.app"]

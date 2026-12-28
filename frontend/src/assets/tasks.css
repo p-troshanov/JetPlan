@@ -246,12 +246,13 @@
   border: 1px solid var(--color-border);
   border-radius: 8px;
   margin-bottom: 0.5rem;
-  transition: box-shadow 0.2s, padding 0.2s ease, border-color 0.2s;
+  transition: background-color .14s, box-shadow 0.2s, padding 0.2s ease, border-color 0.2s;
   min-width: 0;
 }
 
 .task-item:hover {
-  border-color: var(--color-border-hover);
+  background-color: color-mix(in srgb, #00bd7e 8%, var(--color-background));
+  border-color: color-mix(in srgb, #00bd7e 36%, var(--color-border));
   box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 
@@ -463,26 +464,37 @@
   outline-offset: 2px;
 }
 
-.expand-text-btn {
-  display: flex;
+.task-text-container:has(.expand-text-btn) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
-  justify-content: center;
-  padding: 2px 4px;
-  color: hsla(160, 100%, 37%, 1);
-  border-radius: 4px;
+}
+.task-text-container:has(.expand-text-btn) > .action-icon {
+  grid-column: 1;
+  justify-self: start;
+}
+.expand-text-btn {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #818181;
   border: 0;
-  background: var(--color-background-mute);
+  border-radius: 6px;
+  background: transparent;
   cursor: pointer;
-  transition: background-color 0.2s ease;
 }
-
-.expand-text-btn:hover {
-  background: var(--color-border);
+.expand-text-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.expand-text-btn:hover, .expand-text-btn:focus-visible {
+  color: var(--color-heading);
+  background: #8882;
 }
-
-.expand-text-btn:focus-visible {
-  outline: 2px solid hsla(160, 100%, 37%, 0.8);
-  outline-offset: 2px;
+.expand-text-btn:focus-visible { outline: 2px solid currentColor; }
+@media all {
+  .expand-text-btn { color: #929292; }
 }
 
 .priority-wrapper {
@@ -493,8 +505,31 @@
 
 .priority-dot {
   font-size: 1.1rem;
-  cursor: help;
-  display: inline-block;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+}
+
+.priority-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: 136px;
+  padding: 11px 0;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 28px;
+  box-shadow: 0 4px 16px #0003;
+}
+
+.priority-menu:popover-open {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
 }
 
 .category-badge {
@@ -681,8 +716,9 @@ body:has(.modal-overlay) {
 /* Динамический Textarea */
 .auto-resize-textarea {
   overflow-y: auto;
-  max-height: 250px;
-  resize: none;
+  min-height: 2.5rem;
+  max-height: min(480px, 55dvh);
+  resize: vertical;
 }
 
 /* Выбор приоритета в виде кругов */
@@ -899,4 +935,73 @@ body:has(.modal-overlay) {
     width: 100%;
     padding-inline: 0.65rem;
   }
+}
+@media(max-width:720px){
+ .tasks-dashboard {gap:8px}
+ .tasks-top-controls,.tasks-main {padding:6px; margin:0}
+ .controls-main-row,.controls-right {gap:6px}
+ .tasks-dashboard .task-item {padding:6px; gap:3px 6px; margin-bottom:6px}
+ .task-text {font-size:14px;line-height:1.4}
+ .modal-content {padding:14px 12px max(14px,env(safe-area-inset-bottom))}
+ .modal-body {gap:10px}
+ .modal-header {margin-bottom:10px}
+ .modal-footer-container {margin-top:12px}
+ input.form-control,textarea.form-control,select.form-control {font-size:16px}
+}
+@media(max-width:720px){
+ .controls-main-row {flex-wrap:nowrap}
+ .controls-main-row .task-search {order:0; flex:1 1 0; min-width:0}
+ .controls-right a[href="/projects"],.controls-main-row .btn-text,.controls-main-row .dropdown-icon {display:none}
+ .controls-main-row .mobile-only {display:block}
+ .controls-main-row .btn {width:44px; padding:0}
+ .tasks-dashboard .task-item {grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:0 4px}
+ .task-item .drag-handle {min-width:32px;grid-row:1/3;min-height:40px}
+ .task-item .priority-wrapper {grid-column:1;grid-row:3;justify-self:center;font-size:13px}
+ .task-item .task-actions {grid-row:2/4}
+ .task-item .task-date {align-self:end}
+ .task-item .task-category {align-self:start; min-width:0}
+ .task-item .task-text-container {padding:2px 0}
+ .task-item .category-badge {max-width:100%; overflow-wrap:anywhere}
+}
+.task-category .category-badge { position:relative; width:fit-content; max-width:100%; }
+.task-category select { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; font-size:16px; }
+.task-category .category-badge:focus-within { outline:2px solid #67ceba; outline-offset:2px; }
+.task-category .category-badge:has(select):hover { filter:brightness(1.25); }
+
+/* Компактные метки с прежней областью нажатия. */
+.priority-menu .priority-circle {
+  background-clip: content-box;
+  padding: 3px;
+  box-sizing: border-box;
+}
+.priority-menu .priority-circle.selected {
+  transform: none;
+  padding: 2px;
+  box-shadow: none;
+}
+
+/* Поиск занимает свободное место между созданием задачи и фильтрами. */
+.tasks-dashboard .controls-main-row {
+  flex: 1 1 390px;
+  min-width: 0;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.tasks-dashboard .controls-main-row .task-search {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  height: 40px;
+}
+.tasks-dashboard .controls-main-row .create-task-btn {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+}
+@media (max-width: 1179px) {
+  .tasks-dashboard .controls-main-row { flex-basis: 100%; }
+}
+@media (max-width: 720px) {
+  .tasks-dashboard .controls-main-row { gap: 6px; }
+  .tasks-dashboard .controls-main-row .create-task-btn { width: 40px; padding: 0; }
 }

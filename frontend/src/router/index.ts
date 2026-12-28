@@ -12,6 +12,18 @@ const router = createRouter({
       component: HomeView,
     },
     {
+      path: '/login',
+      component: HomeView,
+    },
+    {
+      path: '/projects',
+      component: () => import('../views/ProjectsView.vue'),
+    },
+    {
+      path: '/shared',
+      redirect: '/',
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('../views/SettingsView.vue'),
@@ -31,12 +43,6 @@ const router = createRouter({
       component: () => import('../views/AboutView.vue'),
     },
   ],
-})
-
-router.beforeEach((to) => {
-  if (to.meta.requiresAuth && !localStorage.getItem('access_token')) {
-    return { name: 'home' }
-  }
 })
 
 export default router

@@ -1,18 +1,28 @@
 // frontend/src/types/index.ts
-// Описывает общие frontend-типы профиля, категорий и задач.
+// Описывает общие frontend-типы профиля, проектов и задач.
 export interface Category {
-  id: number;
-  user_id: number;
+  members?: string[]; guest?: boolean; shared?: boolean;
+  id: string;
+  user_id: string;
   name: string;
   subcategory?: string;
   category_type: string;
+  revision?: number;
+  notification_chat_id?: string | null;
+  notification_thread_id?: string | null;
+  notification_topic_name?: string | null;
+  notification_error?: string | null;
 }
 
 export interface Task {
-  id: number;
-  user_id: number;
+  shared?: boolean; guest?: boolean;
+  has_images?: boolean
+  id: string;
+  user_id: string;
   description: string;
-  category_id?: number | null;
+  due_date?: string | null;
+  revision?: number;
+  category_id?: string | null;
   due_at?: string | null;
   priority: 'low' | 'medium' | 'high' | string;
   status: 'pending' | 'completed' | 'cancelled' | string;
