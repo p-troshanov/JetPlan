@@ -426,21 +426,23 @@ const getPriorityLabel = (priority: string) => {
 <template>
   <div class="tasks-dashboard">
     <div class="tasks-main">
-      <TaskListFilters :manual-sort="manualOrder.length > 0 && !savingOrder" @reset-order="saveManualOrder([])">
-        <div class="controls-main-row">
-          <button
-            type="button"
-            class="btn btn-primary create-task-btn"
-            aria-label="Создать задачу"
-            @click="openCreateModal"
-            :title="`Создать задачу (${userStore.profile?.task_hotkey || 'Ctrl+Q'})`"
-          >
-            <svg class="btn-icon mobile-only" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span class="btn-text">+ Создать задачу</span>
-          </button>
-          <TaskSearch :result-count="total" />
-        </div>
-      </TaskListFilters>
+      <div class="task-list-toolbar">
+        <TaskListFilters :manual-sort="manualOrder.length > 0 && !savingOrder" @reset-order="saveManualOrder([])">
+          <div class="controls-main-row">
+            <button
+              type="button"
+              class="btn btn-primary create-task-btn"
+              aria-label="Создать задачу"
+              @click="openCreateModal"
+              :title="`Создать задачу (${userStore.profile?.task_hotkey || 'Ctrl+Q'})`"
+            >
+              <svg class="btn-icon mobile-only" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span class="btn-text">+ Создать задачу</span>
+            </button>
+            <TaskSearch :result-count="total" />
+          </div>
+        </TaskListFilters>
+      </div>
       <p v-if="store.error" role="alert">{{store.error}}</p>
       <div v-if="store.isLoading" style="text-align: center; padding: 2rem;">Загрузка...</div>
       

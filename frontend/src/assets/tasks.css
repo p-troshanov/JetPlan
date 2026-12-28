@@ -1055,3 +1055,12 @@ body:has(.modal-overlay) {
   .tasks-dashboard .back-to-top { right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   .tasks-dashboard:has(.back-to-top) { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
 }
+
+.task-list-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding-top: 6px;
+  margin-top: -6px;
+  background: var(--color-background-soft);
+}
