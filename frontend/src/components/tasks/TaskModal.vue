@@ -327,16 +327,14 @@ const deleteTask = async () => {
           </div>
         </div>
 
-        <div class="filter-group" v-if="formData.status !== 'cancelled'">
-          <label class="checkbox-label" style="margin-top: 0.5rem">
+        <div v-if="formData.status !== 'cancelled'" class="reminder-row">
+          <label class="checkbox-label">
             <input type="checkbox" v-model="formData.reminder_enabled" />
-            Включить напоминание
+            Напомнить за
           </label>
-        </div>
-
-        <div class="filter-group" v-if="formData.status !== 'cancelled' && formData.reminder_enabled">
-          <label>Напомнить за (минут до срока)</label>
-          <input type="number" v-model.number="formData.reminder_minutes" class="form-control" min="0" />
+          <input type="number" v-model.number="formData.reminder_minutes" class="form-control"
+            min="0" inputmode="numeric" aria-label="Минут до срока" :disabled="!formData.reminder_enabled" />
+          <span>мин до срока</span>
         </div>
       </div>
 
@@ -388,6 +386,10 @@ const deleteTask = async () => {
   .modal-footer-actions.creating { gap:5px; }
   .modal-footer-actions.creating .btn { flex:1 0 auto; width:auto; padding-inline:6px; white-space:nowrap; font-size:14px; }
 }
+.reminder-row { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:clamp(12px, 3.8vw, 14px) }
+.reminder-row .checkbox-label { font:inherit; gap:5px }
+.reminder-row .form-control { width:76px; min-width:0; min-height:36px; padding:4px; text-align:center }
+.reminder-row .form-control:disabled { opacity:.5 }
 .repeat-row {display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
 .repeat-row .form-control {min-width:0;width:auto;flex:1;padding:6px;font-size:14px;height:36px}
 .repeat-row input.form-control {flex:0 0 52px}
