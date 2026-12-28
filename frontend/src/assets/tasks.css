@@ -964,9 +964,10 @@ body:has(.modal-overlay) {
  .task-item .category-badge {max-width:100%; overflow-wrap:anywhere}
 }
 .task-category .category-badge { position:relative; width:fit-content; max-width:100%; }
-.task-category select { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; font-size:16px; }
-.task-category .category-badge:focus-within { outline:2px solid #67ceba; outline-offset:2px; }
-.task-category .category-badge:has(select):hover { filter:brightness(1.25); }
+.task-category .category-badge { font-family:inherit; text-align:left }
+.task-category .category-badge:enabled { cursor:pointer }
+.task-category .category-badge:focus-visible { outline:2px solid #67ceba; outline-offset:2px }
+.task-category .category-badge:enabled:hover { filter:brightness(1.25) }
 
 /* Компактные метки с прежней областью нажатия. */
 .priority-menu .priority-circle {

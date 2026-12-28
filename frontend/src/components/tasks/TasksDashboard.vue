@@ -11,6 +11,7 @@ import { TASK_PRIORITIES, filterTasks } from '@/utils/taskPlanning'
 import { buildTaskDescriptionPreview } from '@/utils/taskDescription'
 import '@/assets/tasks.css'
 
+import TaskProjectPicker from './TaskProjectPicker.vue'
 import TaskModal from './TaskModal.vue'
 import TaskListFilters from './TaskListFilters.vue'
 import TaskSearch from './TaskSearch.vue'
@@ -20,10 +21,9 @@ const userStore = useUserStore()
 
 const movableProjects = computed(() => store.categories.filter(p => !p.guest))
 const moving = ref(new Set<string>())
-async function changeProject(task: Task, event: Event) {
-  const select = event.target as HTMLSelectElement
-  const next = select.value || null
-  select.value = task.category_id || ''
+const projectPicker = ref<InstanceType<typeof TaskProjectPicker>>()
+async function changeProject(task: Task, next: string | null) {
+  if (task.guest) return
   if (next === (task.category_id || null) || moving.value.has(task.id)) return
   moving.value.add(task.id)
   store.error = null
@@ -530,15 +530,12 @@ const getPriorityLabel = (priority: string) => {
             </div>
 
             <div class="task-category" @click.stop>
-              <span class="category-badge" :style="task.category ? getCategoryStyle(task.category.name) : undefined"
-                :title="task.guest ? 'Перенос доступен владельцу проекта' : 'Изменить проект'">
+              <button type="button" class="category-badge" :style="task.category ? getCategoryStyle(task.category.name) : undefined"
+                :title="task.guest ? 'Перенос доступен владельцу проекта' : 'Изменить проект'"
+                :disabled="task.guest || moving.has(task.id)" popovertarget="task-project-picker"
+                aria-haspopup="listbox" @click="projectPicker?.open(task, $event)">
                 {{ task.category?.name || 'Без проекта' }}<span v-if="!task.guest" aria-hidden="true">{{ moving.has(task.id) ? ' …' : ' ▾' }}</span>
-                <select v-if="!task.guest" :aria-label="'Проект задачи ' + task.description"
-                  :disabled="moving.has(task.id)" :value="task.category_id || ''" @change="changeProject(task, $event)" @keydown.stop>
-                  <option value="">Без проекта</option>
-                  <option v-for="project in movableProjects" :key="project.id" :value="project.id">{{ project.name }}{{ project.shared ? ' (общий)' : '' }}</option>
-                </select>
-              </span>
+              </button>
             </div>
             <div class="task-actions">
               <button class="action-icon" @click="openEditModal(task)" title="Редактировать">
@@ -557,6 +554,7 @@ const getPriorityLabel = (priority: string) => {
       <div v-else-if="loadingPage && !store.isLoading && store.tasks.length < total" role="status">Загрузка…</div>
     </div>
 
+    <TaskProjectPicker ref="projectPicker" :projects="movableProjects" @choose="changeProject" />
     <Transition name="back-top">
       <button v-if="showBackToTop && !showTaskModal" type="button" class="back-to-top"
         title="Наверх" aria-label="В начало списка задач" @click="backToTop">
