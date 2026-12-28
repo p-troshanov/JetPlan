@@ -226,7 +226,18 @@ const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') syncOnFocus()
 }
 
+const showBackToTop = ref(false)
+function trackScroll() {
+  showBackToTop.value = window.scrollY > 240
+}
+function backToTop() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
+}
+
 onMounted(async () => {
+  trackScroll()
+  window.addEventListener('scroll', trackScroll, { passive: true })
   await userStore.fetchProfile()
   await store.fetchCategories()
   if (disposed) return
@@ -249,6 +260,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('scroll', trackScroll)
   disposed = true
   controller?.abort()
   clearTimeout(searchTimer)
@@ -531,6 +543,15 @@ const getPriorityLabel = (priority: string) => {
       <div v-else-if="loadingPage && !store.isLoading && store.tasks.length < total" role="status">Загрузка…</div>
     </div>
 
+    <Transition name="back-top">
+      <button v-if="showBackToTop && !showTaskModal" type="button" class="back-to-top"
+        title="Наверх" aria-label="В начало списка задач" @click="backToTop">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20V5m-7 7 7-7 7 7" />
+        </svg>
+      </button>
+    </Transition>
     <TaskModal v-if="showTaskModal" :task-to-edit="editingTask" @close="showTaskModal = false" @saved="showTaskModal = false; loadPages('refresh')" @refresh="loadPages('refresh')"  />
   </div>
 </template>

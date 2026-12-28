@@ -1028,3 +1028,30 @@ body:has(.modal-overlay) {
   border: 1px solid #40866f;
 }
 .tasks-dashboard .create-task-btn:hover { background: #28614f; }
+
+.tasks-dashboard .back-to-top {
+  position: fixed;
+  z-index: 15;
+  right: max(6px, calc(50% - 744px));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #40866f;
+  background: #204e40;
+  color: #e6fff4;
+  box-shadow: 0 3px 14px #0005;
+  cursor: pointer;
+}
+.tasks-dashboard .back-to-top:hover { background: #28614f; }
+@media (prefers-reduced-motion: no-preference) {
+  .back-top-enter-active, .back-top-leave-active { transition: opacity .16s, transform .16s; }
+  .back-top-enter-from, .back-top-leave-to { opacity: 0; transform: translateY(6px); }
+}
+@media (max-width: 1024px) {
+  .tasks-dashboard .back-to-top { right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .tasks-dashboard:has(.back-to-top) { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+}
