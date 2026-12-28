@@ -175,6 +175,8 @@ def transition(c, identity, old, data, verb, source_id, now):
     if not old and data['status'] not in {'done', 'archived', 'cancelled'}:
         queue_project_notice(c, data, '📝 Создана задача')
     old_status = old['data']['status'] if old else None
+    if old and data['status'] == 'cancelled' and old_status != 'cancelled':
+        queue_project_notice(c, data, '🚫 Задача отменена')
     if data['status'] == 'done' and old_status != 'done':
         data['completed_at'] = now
         completion = c.execute('INSERT INTO planning_completions(task_id,source_id,due_at,completed_at,snapshot) VALUES(?,?,?,?,?)',

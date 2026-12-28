@@ -58,6 +58,11 @@ async function pasteImages(event: ClipboardEvent) {
     emit('refresh')
   }
 }
+const statusOptions = [
+  { value: 'pending', label: 'Новая' },
+  { value: 'completed', label: 'Выполнена' },
+  { value: 'cancelled', label: 'Отменена' },
+]
 const saving = ref(false)
 const descInput = ref<HTMLTextAreaElement | null>(null)
 
@@ -217,7 +222,7 @@ const saveTask = async (another = false) => {
 
   if (payload.recurrence_rule === '') payload.recurrence_rule = null
 
-  payload.reminder_enabled = Boolean(payload.reminder_enabled)
+  payload.reminder_enabled = payload.status !== 'cancelled' && Boolean(payload.reminder_enabled)
   payload.reminder_minutes = Number(payload.reminder_minutes) || 0
 
   try {
@@ -280,6 +285,16 @@ const deleteTask = async () => {
             @keydown.ctrl.enter="saveTask()"
             @keydown.meta.enter="saveTask()"
           ></textarea>
+        </div>
+
+        <div v-if="taskToEdit" class="filter-group">
+          <label id="task-status-label">Статус</label>
+          <div class="task-status" role="group" aria-labelledby="task-status-label">
+            <button v-for="option in statusOptions" :key="option.value" type="button"
+              :class="option.value" :aria-pressed="formData.status === option.value"
+              @click="formData.status = option.value">{{ option.label }}</button>
+          </div>
+          <small v-if="formData.status === 'cancelled' && freq">Отмена остановит все следующие повторы.</small>
         </div>
 
         <div class="filter-group">
@@ -354,14 +369,14 @@ const deleteTask = async () => {
           </div>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group" v-if="formData.status !== 'cancelled'">
           <label class="checkbox-label" style="margin-top: 0.5rem">
             <input type="checkbox" v-model="formData.reminder_enabled" />
             Включить напоминание
           </label>
         </div>
 
-        <div class="filter-group" v-if="formData.reminder_enabled">
+        <div class="filter-group" v-if="formData.status !== 'cancelled' && formData.reminder_enabled">
           <label>Напомнить за (минут до срока)</label>
           <input type="number" v-model.number="formData.reminder_minutes" class="form-control" min="0" />
         </div>
@@ -387,6 +402,11 @@ const deleteTask = async () => {
 </template>
 
 <style scoped>
+.task-status { display:flex; background:var(--color-background); border-radius:9px; gap:2px }
+.task-status button { flex:1; min-width:0; border:0; background:transparent; color:inherit; font:inherit; font-size:clamp(12px,3.4vw,15px); height:40px; border-radius:8px; padding:0; cursor:pointer }
+.task-status button:hover { background:var(--color-background-mute) }
+.task-status button[aria-pressed=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
+.task-status button.cancelled[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
 .creating { margin-left:auto; flex-wrap:wrap; justify-content:flex-end; }
 @media (max-width:720px) {
   .modal-footer-actions.creating { gap:5px; }

@@ -20,13 +20,15 @@ def task_page(tasks, order, body):
     filters = body.get('filters', {})
     query = filters.get('searchQuery', '').strip().lower()
     status = filters.get('selectedStatus', 'pending')
+    # В списке «Закрытые» объединяют выполненные и отменённые.
+    statuses = {'completed', 'cancelled'} if status == 'completed' else {status}
     active = {task['id'] for task in tasks}
     order = [key for key in order if key in active]
     ranks = {key: i for i, key in enumerate(order)}
     weights = {'high': 3, 'medium': 2, 'low': 1}
     rows = []
     for task in tasks:
-        if status != 'all' and task['status'] != status:
+        if status != 'all' and task['status'] not in statuses:
             continue
         if filters.get('selectedCategoryId') and task.get('category_id') != filters['selectedCategoryId']:
             continue
@@ -45,7 +47,7 @@ def task_page(tasks, order, body):
         except (ValueError, AttributeError, OverflowError):
             day, timestamp = '', 0
         if filters.get('showOnlyOverdue'):
-            if not due or task['status'] == 'completed':
+            if not due or task['status'] in {'completed', 'cancelled'}:
                 continue
             if (task['due_date'] >= today if task.get('due_date') else timestamp >= now.timestamp()):
                 continue

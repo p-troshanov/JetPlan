@@ -330,6 +330,7 @@ const getHighlightedSegments = (text: string): TextSegment[] => {
 
 const filteredAndSortedTasks = computed(() => filterTasks(store.tasks, store.filters, {
   manualOrder: manualOrder.value,
+  includeCancelledInClosed: true,
 }))
 
 // Двухстороннее связывание для vuedraggable
@@ -366,7 +367,7 @@ const openEditModal = (task: Task) => {
 }
 
 const toggleStatus = async (task: Task) => {
-  const newStatus = task.status === 'completed' ? 'pending' : 'completed'
+  const newStatus = task.status === 'pending' ? 'completed' : 'pending'
   try {
     store.error = null
     await saveStatus(task.id, task.description, () => store.updateTask(task.id, { status: newStatus }), newStatus === 'pending')
@@ -476,7 +477,7 @@ const getPriorityLabel = (priority: string) => {
             </div>
             
             <div class="task-text-container">
-              <div :id="`task-description-${task.id}`" class="task-text"><svg v-if="task.shared" role="img" aria-label="Общая задача" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="vertical-align:-2px;margin-right:5px;color:#67ceba"><title>Общая задача</title><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 6"/></svg>
+              <div :id="`task-description-${task.id}`" class="task-text"><span v-if="task.status === 'cancelled'" class="cancelled-label">Отменена</span><svg v-if="task.shared" role="img" aria-label="Общая задача" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="vertical-align:-2px;margin-right:5px;color:#67ceba"><title>Общая задача</title><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 6"/></svg>
                 <template
                   v-for="(segment, index) in getHighlightedSegments(getVisibleTaskDescription(task))"
                   :key="`${task.id}-${index}`"
@@ -517,8 +518,8 @@ const getPriorityLabel = (priority: string) => {
               <button class="action-icon" @click="openEditModal(task)" title="Редактировать">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button class="action-icon complete status-action" :disabled="savingStatus.has(task.id)" :aria-busy="savingStatus.has(task.id)" @click="toggleStatus(task)" :title="task.status === 'completed' ? 'Вернуть' : 'Завершить'">
-                <svg v-if="task.status !== 'completed'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              <button class="action-icon complete status-action" :disabled="savingStatus.has(task.id)" :aria-busy="savingStatus.has(task.id)" @click="toggleStatus(task)" :title="task.status === 'pending' ? 'Завершить' : 'Вернуть'">
+                <svg v-if="task.status === 'pending'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
                 <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0z"/><path d="M9 12l2 2 4-4"/></svg>
               </button>
             </div>

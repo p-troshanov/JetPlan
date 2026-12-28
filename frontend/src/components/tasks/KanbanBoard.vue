@@ -238,6 +238,7 @@ const getPriorityLabel = (priority: string) => (
             <p class="kanban-card-title" :title="task.description">{{ task.description }}</p>
 
             <div class="kanban-card-meta">
+              <span v-if="task.status === 'cancelled'" class="cancelled-label">Отменена</span>
               <span>{{ formatTaskDate(task.due_at) }}</span>
               <span>{{ task.category?.name || 'Без проекта' }}</span>
             </div>

@@ -1011,3 +1011,13 @@ body:has(.modal-overlay) {
   font-size: 15px;
   line-height: 20px;
 }
+
+.cancelled-label {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ff75651a;
+  color: #ffaaa3;
+  font-size: 13px;
+}

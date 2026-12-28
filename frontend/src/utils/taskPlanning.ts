@@ -23,6 +23,7 @@ export interface TaskFilters {
 }
 
 export interface TaskFilterOptions {
+  includeCancelledInClosed?: boolean
   ignoreHideFuture?: boolean
   manualOrder?: readonly string[]
   now?: Date
@@ -83,7 +84,7 @@ export const filterTasks = (
     result = result.filter((task) => (
       Boolean(task.due_at)
       && (task.due_date ? task.due_date < toLocalDateKey(now) : new Date(task.due_at as string).getTime() < now.getTime())
-      && task.status !== 'completed'
+      && task.status !== 'completed' && task.status !== 'cancelled'
     ))
   }
 
@@ -103,7 +104,8 @@ export const filterTasks = (
   }
 
   if (filters.selectedStatus !== 'all') {
-    result = result.filter((task) => task.status === filters.selectedStatus)
+    result = result.filter((task) => task.status === filters.selectedStatus ||
+      (options.includeCancelledInClosed && filters.selectedStatus === 'completed' && task.status === 'cancelled'))
   }
 
   if (normalizedSearch) {
