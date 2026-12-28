@@ -83,6 +83,9 @@ const firstDate = computed(() => {
   return d.toISOString().slice(0,10)
 })
 const originalDate = ref('')
+// Сравниваем именно поля формы, чтобы не перезаписывать секунды и часовой пояс исходной задачи.
+const formSignature = () => JSON.stringify([formData.value, rule.value])
+let originalForm = ''
 function setFrequency(event: Event) {
   const value = (event.target as HTMLSelectElement).value
   loadRepeat()
@@ -151,6 +154,7 @@ onMounted(async () => {
   
   originalDate.value = formData.value.due_date
   loadRepeat(formData.value.recurrence_rule)
+  originalForm = formSignature()
   await nextTick()
   if (descInput.value) {
     descInput.value.focus()
@@ -163,7 +167,12 @@ onUnmounted(() => {
 })
 
 const saveTask = async (another = false) => {
-  if (saving.value || !formData.value.description.trim()) return
+  if (saving.value) return
+  if (!formData.value.description.trim()) {
+    saveError.value = 'Введи текст задачи.'
+    descInput.value?.focus()
+    return
+  }
   if (freq.value && (!Number.isInteger(interval.value) || interval.value < 1 || interval.value > 9999)) {
     saveError.value = 'Укажи интервал от 1 до 9999'
     return
@@ -199,7 +208,11 @@ const saveTask = async (another = false) => {
   try {
     const previous = savedTask?.id || props.taskToEdit?.id
     const signature = JSON.stringify(payload)
-    if (!savedTask || signature !== savedPayload) {
+    if (!savedTask && props.taskToEdit && formSignature() === originalForm) {
+      // У вложений и подзадач собственные запросы и версии.
+      savedTask = props.taskToEdit
+      savedPayload = signature
+    } else if (!savedTask || signature !== savedPayload) {
       savedTask = previous ? await store.updateTask(previous, { ...payload, revision: savedTask?.revision ?? props.taskToEdit?.revision }) : await store.createTask(payload)
       savedPayload = signature
     }

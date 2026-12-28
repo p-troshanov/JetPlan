@@ -102,6 +102,14 @@ function edit(t:Task|null) {
   editing.value=t
   modal.value=true
 }
+function closeEditor() {
+  modal.value=false
+  editing.value=null
+}
+function afterSave() {
+  closeEditor()
+  void sync()
+}
 async function patch(t:Task, changes:Partial<Task>) {
   if (busy.value) return
   busy.value=true
@@ -232,7 +240,7 @@ onUnmounted(()=>{resize.disconnect();clearInterval(timer)})
       </div>
     </section>
     <output v-if="drag">{{format(drag.preview.a)}} — {{format(drag.preview.b)}}</output>
-    <TaskModal v-if="modal" :task-to-edit="editing" @close="modal=false" @saved="modal=false; sync()" @refresh="store.fetchTasks(true)"/>
+    <TaskModal v-if="modal" :task-to-edit="editing" @close="closeEditor" @saved="afterSave" @refresh="store.fetchTasks(true)"/>
   </main>
 </template>
 <style scoped>
