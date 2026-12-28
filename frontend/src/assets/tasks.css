@@ -1005,3 +1005,9 @@ body:has(.modal-overlay) {
   .tasks-dashboard .controls-main-row { gap: 6px; }
   .tasks-dashboard .controls-main-row .create-task-btn { width: 40px; padding: 0; }
 }
+
+.tasks-dashboard .controls-main-row :is(.create-task-btn, .task-search-input) {
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+}

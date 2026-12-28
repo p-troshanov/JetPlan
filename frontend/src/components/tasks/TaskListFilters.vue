@@ -9,7 +9,8 @@ defineProps<{ manualSort: boolean }>()
 defineEmits<{ resetOrder: [] }>()
 const store = useTasksStore()
 const f = store.filters
-const statuses = [['pending', 'Активные'], ['completed', 'Выполненные'], ['all', 'Все']] as const
+if (f.selectedStatus === 'all') f.selectedStatus = 'pending'
+const statuses = [['pending', 'Активные'], ['completed', 'Закрытые']] as const
 const dates = [['past', 'Без будущих'], ['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['late', 'Просроченные'], ['all', 'Все даты']] as const
 const project = computed(() => store.categories.find(c => c.id === f.selectedCategoryId)?.name)
 const query = ref('')
@@ -124,13 +125,13 @@ onUnmounted(() => {
 .quick,.group,button { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
 .quick { gap:6px 12px; padding:4px 0 10px; border-bottom:1px solid var(--color-border) }
 .group { gap:3px }
-button,input { font:inherit; font-size:13px; color:var(--color-text); border:0; border-radius:7px; background:transparent; min-height:40px; padding:5px 8px }
+button,input { font:inherit; font-size:15px; line-height:20px; color:var(--color-text); border:0; border-radius:7px; background:transparent; min-height:40px; padding:5px 8px }
 button { cursor:pointer; transition:background .15s; justify-content:center }
 button:hover { background:var(--color-background-mute); color:var(--color-heading) }
 button[aria-pressed=true],.active,button[aria-expanded=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
 .late[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
 .group[aria-label="Статус"] { background:var(--color-background); border-radius:9px; padding:0 }
-.reset { font-size:12px; text-decoration:underline; text-underline-offset:3px }
+.reset { text-decoration:underline; text-underline-offset:3px }
 .list-head { align-items:center; color:var(--color-text); padding-block:5px }
 .column { position:relative; min-width:0 }
 .trigger { flex-wrap:nowrap; padding-inline:6px; max-width:100% }
@@ -157,7 +158,7 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
   .group { gap:2px }
   .group[aria-label="Статус"] { flex:1 0 100% }
   .group[aria-label="Статус"] button { flex:1 }
-  button { padding:5px 7px; font-size:12px }
+  button { padding:5px 7px; }
   .dates { flex:1 0 100% }
   .dates button { flex:auto }
   .priority .panel { width:168px }
