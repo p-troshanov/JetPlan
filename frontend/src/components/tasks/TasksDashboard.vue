@@ -455,7 +455,6 @@ const getPriorityLabel = (priority: string) => {
             <TaskSearch :result-count="total" />
           </div>
         </TaskListFilters>
-        <div v-if="loadingPage === 'more' && !store.isLoading" class="task-page-loading" role="status">Загрузка…</div>
       </div>
       <p v-if="store.error" role="alert">{{store.error}}</p>
       <div v-if="store.isLoading" style="text-align: center; padding: 2rem;">Загрузка...</div>
@@ -552,7 +551,10 @@ const getPriorityLabel = (priority: string) => {
         </template>
       </draggable>
       <button v-if="failed" class="btn btn-secondary" @click="loadPages('refresh')">Повторить загрузку</button>
-      <div v-else-if="!loadingPage && store.tasks.length < total" ref="endOfList" style="height: 1px"></div>
+      <div v-else-if="!loadingPage && store.tasks.length < total" ref="endOfList" class="task-page-slot"></div>
+      <div v-else-if="loadingPage === 'more' && !store.isLoading" class="task-page-slot">
+        <div class="task-page-loading" role="status">Загрузка…</div>
+      </div>
     </div>
 
     <TaskProjectPicker ref="projectPicker" :projects="movableProjects" @choose="changeProject" />

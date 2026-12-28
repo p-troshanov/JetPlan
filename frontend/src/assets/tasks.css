@@ -1090,16 +1090,16 @@ body:has(.modal-overlay) {
   overflow-anchor: none;
 }
 
-/* Середина видимой области между закреплённой панелью и низом окна. */
+/* Резервируем место под последней задачей до начала запроса. */
+.task-page-slot {
+  display: grid;
+  place-items: center;
+  height: 52px;
+}
 .task-page-loading {
   display: flex;
   align-items: center;
   gap: 10px;
-  position: absolute;
-  left: 50%;
-  top: calc(50% + (100dvh - var(--gap)) / 2);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
   padding: 10px 20px;
   border: 1px solid #65dbb180;
   border-radius: 12px;
