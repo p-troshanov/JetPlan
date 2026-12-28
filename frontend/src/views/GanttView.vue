@@ -173,33 +173,37 @@ onUnmounted(()=>{resize.disconnect();clearInterval(timer)})
 <template>
   <main>
     <WorkspaceHeader/>
-    <header>
-      <h1>Гант</h1>
-      <div class="scales">
-        <button v-for="(label,i) in scales" :key="label" :aria-pressed="scale===i" @click="scale=i">{{label}}</button>
+    <header class="panel">
+      <div class="filters">
+        <button class="new" aria-label="+ Создать задачу" @click="edit(null)">+ <span>Создать задачу</span></button>
+        <label class="lookup">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input v-model="search" type="search" placeholder="Поиск задач" aria-label="Поиск задач"/>
+        </label>
+        <select v-model="project" aria-label="Проект"><option value="">Все проекты</option>
+          <option v-for="c in store.categories" :key="c.id" :value="c.id">{{c.name}}</option>
+        </select>
+        <label class="closed"><input type="checkbox" v-model="closed"/> С закрытыми</label>
       </div>
-      <button class="new" @click="edit(null)">+ Создать задачу</button>
+      <div class="calendar">
+        <h1>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h5m-2 3h7"/></svg>
+          {{format(first)}}{{date(first).getUTCFullYear()===date(end-1).getUTCFullYear() ? '' : ' ' + date(first).getUTCFullYear()}} — {{format(end-1)}} {{date(end-1).getUTCFullYear()}}
+        </h1>
+        <div class="nav">
+          <button @click="shift(-1)" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button @click="anchor=today">Сегодня</button>
+          <button @click="shift(1)" aria-label="Вперёд"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+        <div class="scales" role="group" aria-label="Масштаб">
+          <button v-for="(label,i) in scales" :key="label" :aria-pressed="scale===i" @click="scale=i">{{label}}</button>
+        </div>
+      </div>
     </header>
-    <div class="filters">
-      <input v-model="search" type="search" placeholder="Поиск задач" aria-label="Поиск задач"/>
-      <select v-model="project" aria-label="Проект"><option value="">Все проекты</option>
-        <option v-for="c in store.categories" :key="c.id" :value="c.id">{{c.name}}</option>
-      </select>
-      <label><input type="checkbox" v-model="closed"/> С закрытыми</label>
-      <div class="nav">
-        <button @click="shift(-1)" aria-label="Назад">‹</button>
-        <button @click="anchor=today">Сегодня</button>
-        <button @click="shift(1)" aria-label="Вперёд">›</button>
-      </div>
-    </div>
-    <div class="caption">
-      <strong>{{format(first)}} {{date(first).getUTCFullYear()}} — {{format(end-1)}} {{date(end-1).getUTCFullYear()}}</strong>
-      <span>Перетаскивай полосу для переноса или потяни за край, чтобы изменить срок.</span>
-    </div>
     <p v-if="error || store.error" role="alert">{{error || store.error}}</p>
     <section aria-label="Диаграмма Ганта">
       <div class="grid heading">
-        <div class="titles">Задачи · {{rows.length}}</div>
+        <div class="titles">Задачи <span class="total">{{rows.length}}</span></div>
         <div ref="ruler" class="ruler">
           <div v-for="tick in ticks" :key="tick.n" :style="{width:tick.width}" :class="{current:tick.current,weekend:tick.weekend}">
             {{tick.label}}<small>{{tick.sub}}</small>
@@ -245,26 +249,41 @@ onUnmounted(()=>{resize.disconnect();clearInterval(timer)})
 </template>
 <style scoped>
 main {color:var(--color-text); font-size:14px}
-header,.filters,.nav,.scales,.caption,.titles,.ruler,.track {display:flex;align-items:center}
-header,.filters,.caption {flex-wrap:wrap; gap:10px; margin:14px 0}
-h1 {color:var(--color-heading);font-weight:750;margin-right:10px}
+.calendar,.filters,.nav,.scales,.closed,h1,.titles,.ruler,.track {display:flex;align-items:center}
 button,input[type=search],select {font:inherit;color:inherit;background:var(--color-background-soft);border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;min-width:0}
 button,select,input[type=checkbox] {cursor:pointer}
 input[type=checkbox] {accent-color:#65dbb1;width:17px;height:17px;vertical-align:middle;flex:none}
 button:hover,.scales [aria-pressed=true] {color:#9df6d6;background:#22483c}
-.scales,.nav {gap:3px}
-.new,.nav {margin-left:auto}
-.new {background:#204e40;color:#e6fff4}
-.filters select,.filters input[type=search] {width:min(220px,46%)}
-.caption {justify-content:space-between;font-size:13px;color:#a6b7b1}
-.caption strong {color:#dce7e2}
-section {border:1px solid var(--color-border);border-radius:12px;max-height:70dvh;overflow:auto;background:var(--color-background-soft)}
+.panel {border:1px solid var(--color-border);border-bottom:0;border-radius:12px 12px 0 0;background:var(--color-background-soft);padding:12px 16px}
+.panel svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.filters,.calendar {gap:10px}
+.filters {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(150px,24%) auto;font-size:15px}
+.filters select,.lookup input,.new {height:40px;width:100%;background:var(--color-background)}
+.new {background:#204e40;color:#e6fff4;border-color:#40866f;font-weight:600}
+.new:hover {background:#28614f}
+.lookup {position:relative;min-width:0}
+.lookup svg {position:absolute;left:12px;top:11px;color:#99aaa3}
+.lookup input {padding-left:39px}
+.closed {gap:8px;cursor:pointer;padding:0 6px;white-space:nowrap;font-size:14px}
+.calendar {margin-top:12px}
+h1 {color:var(--color-heading);font-weight:600;font-size:16px;gap:9px;margin-right:6px;white-space:nowrap}
+h1 svg {color:#71d9b7}
+.nav,.scales {padding:3px;gap:2px;border-radius:9px;background:var(--color-background);border:1px solid #ffffff12}
+.scales {margin-left:auto}
+.calendar button {display:grid;place-items:center;height:30px;background:transparent;border:0;border-radius:6px;padding:0 12px}
+.calendar button:hover {background:#ffffff0e}
+.nav button[aria-label] {padding:0;width:30px}
+.scales [aria-pressed=true] {background:#204e40;color:#b1f8de;font-weight:600}
+.panel :focus-visible {outline:2px solid #65dbb1;outline-offset:1px}
+section {border:1px solid var(--color-border);border-radius:0 0 12px 12px;max-height:70dvh;overflow:auto;background:var(--color-background-soft)}
+.heading .titles {font-size:15px;font-weight:600;gap:9px;padding-left:16px}
+.total {font-size:12px;color:#a6e6d0;background:#ffffff0c;padding:1px 7px;border-radius:6px}
 .grid {display:grid;grid-template-columns:clamp(136px,27%,340px) minmax(0,1fr)}
-.heading {position:sticky;top:0;z-index:3;background:#242c29;color:#d9e7e1}
+.heading {position:sticky;top:0;z-index:3;background:#272e2b;color:#d9e7e1;box-shadow:0 1px #ffffff12}
 .ruler,.track {position:relative;align-items:stretch;overflow:hidden}
 .ruler>div,.track>div:not(.bar) {flex:none;border-left:1px solid #ffffff0f;text-align:center;padding:6px 0}
 .weekend {background:#ffffff04}
-.current {background:#205344;color:#afffe0}
+.current {background:#204e40;color:#afffe0;box-shadow:inset 0 -2px #65dbb1;font-weight:650}
 .today {position:absolute;inset-block:0;width:1px;background:#65dbb199}
 .row {border-top:1px solid #ffffff0e;min-height:54px}
 .row:hover {background:#ffffff05}
@@ -291,14 +310,31 @@ small {font-size:11px;opacity:.76}
 output {position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#143f33;color:#d8fff1;z-index:5;padding:8px 14px;border-radius:9px;white-space:nowrap;pointer-events:none}
 p {padding:16px;text-align:center}
 [role=alert] {color:#ffaaa3}
+@media(max-width:840px){
+  .panel {padding:10px}
+  .calendar,.filters {gap:6px}
+  h1 {font-size:14px;margin:0}
+  .calendar button {padding:0 7px;font-size:13px}
+  .new {font-size:22px;padding:0;width:40px}
+  .new span {display:none}
+}
 @media(max-width:720px){
-  header,.filters,.caption {gap:7px;margin:9px 0}
-  h1 {font-size:21px}
-  button,select,input[type=search] {padding:7px;font-size:13px}
+  .filters {grid-template-columns:40px minmax(0,1fr) auto;font-size:14px}
+  .lookup {grid-column:2/-1}
+  .filters select {grid-column:1/3}
+  .closed {font-size:13px;padding:0 2px}
+  .calendar {flex-wrap:wrap;margin-top:8px}
+  h1 {width:100%;justify-content:center;padding:3px 0}
+  .nav,.scales {padding:2px;gap:0}
+  .calendar button {padding:0 6px;font-size:12px}
+  .nav button[aria-label] {width:25px}
   .titles {padding:5px}
   .child .titles {padding-left:10px}
   .name {font-size:12px}
-  .caption span {display:none}
-  .new {margin-left:0}
+}
+@media(max-width:390px){
+  .panel {padding:7px}
+  .calendar button {padding:0 4px}
+  .nav button[aria-label] {width:21px}
 }
 </style>
