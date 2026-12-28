@@ -156,8 +156,20 @@ watch(endOfList, element => {
   observer.disconnect()
   if (element) observer.observe(element)
 })
+const listPanel = ref<HTMLElement>()
+const toolbar = ref<HTMLElement>()
+const keepToolbarPinned = ref(false)
+
 watch(() => ({ ...store.filters }), (next, previous) => {
-  window.scrollTo({ top: 0, behavior: 'instant' })
+  // К началу результатов, сохраняя положение панели и её отступ сверху.
+  const panel = listPanel.value
+  const bar = toolbar.value
+  if (panel && bar) {
+    const top = bar.getBoundingClientRect().top
+    const delta = panel.getBoundingClientRect().top - top
+    keepToolbarPinned.value = top <= parseFloat(getComputedStyle(bar).top) + 1
+    if (delta < -1) window.scrollBy({ top: Math.ceil(delta), behavior: 'instant' })
+  }
   controller?.abort()
   clearTimeout(searchTimer)
   store.tasks = []
@@ -425,8 +437,8 @@ const getPriorityLabel = (priority: string) => {
 
 <template>
   <div class="tasks-dashboard">
-    <div class="tasks-main">
-      <div class="task-list-toolbar">
+    <div ref="listPanel" class="tasks-main" :class="{ 'keep-toolbar': keepToolbarPinned }">
+      <div ref="toolbar" class="task-list-toolbar">
         <TaskListFilters :manual-sort="manualOrder.length > 0 && !savingOrder" @reset-order="saveManualOrder([])">
           <div class="controls-main-row">
             <button

@@ -1082,3 +1082,9 @@ body:has(.modal-overlay) {
 @media (max-width: 720px) {
   .task-list-toolbar { --side: 6px; --inset: 6px; border-radius: 10px 10px 0 0; }
 }
+
+/* Сохраняем пространство для прокрутки, пока список пуст или загружается. */
+.tasks-main.keep-toolbar {
+  min-height: 100dvh;
+  overflow-anchor: none;
+}
