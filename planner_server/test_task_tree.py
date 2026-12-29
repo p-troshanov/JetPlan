@@ -36,6 +36,24 @@ class TaskTreeTest(unittest.TestCase):
         t = self.update(t, start_date=None)
         self.assertIsNone(t['start_date'])
 
+    def test_kanban_pages(self):
+        tasks = [dict(id=str(n), description='Задача', priority='high' if n < 60 else 'low',
+                      status='pending', category_id='a' if n < 60 else None) for n in range(103)]
+        for mode, counts in [('priority', {'priority:high': 60, 'priority:low': 43}),
+                             ('category', {'category:a': 60, 'category:none': 43}),
+                             ('date', {'date:none': 103})]:
+            query = {'view': 'kanban', 'mode': mode}
+            ids = []
+            for offset, size in [(0, 50), (50, 50), (100, 3)]:
+                page = task_page(tasks, [], dict(query, offset=offset))
+                self.assertEqual(page['counts'], counts)
+                self.assertEqual(len(page['tasks']), size)
+                ids.extend(t['id'] for t in page['tasks'])
+                query['version'] = page['version']
+            self.assertEqual(len(set(ids)), 103)
+            if mode != 'date':
+                self.assertIn('60', ids[:2])
+
     def test_tree(self):
         p = self.request('POST', description='Основная')
         c = self.request('POST', description='Первая', parent_task_id=p['id'])
@@ -44,6 +62,9 @@ class TaskTreeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.request('POST', description='Вложенная', parent_task_id=c['id'])
         self.assertEqual(task_page(self.request(), [], {})['total'], 1)
+        board = task_page(self.request(), [], {'view': 'kanban'})
+        self.assertEqual({t['id'] for t in board['tasks']}, {p['id'], c['id']})
+        self.assertEqual(board['total'], 2)
         search = task_page(self.request(), [], {'filters': {'searchQuery': 'первая'}})
         self.assertEqual(search['tasks'][0]['id'], c['id'])
         c = self.update(c, status='completed')

@@ -9,7 +9,6 @@ import type { Task } from '@/types'
 import {
   TASK_PRIORITIES,
   buildWeekDays,
-  filterTasks,
   getDueDateKey,
   moveDueAtToLocalDate,
   type KanbanMode,
@@ -22,6 +21,7 @@ interface KanbanColumn {
   subtitle?: string
   acceptsDrop: boolean
   tasks: Task[]
+  count: number
 }
 
 interface DragEvent {
@@ -30,10 +30,12 @@ interface DragEvent {
 
 const props = defineProps<{
   mode: KanbanMode
+  counts: Record<string, number>
   referenceDate: Date
 }>()
 
 const emit = defineEmits<{
+  refresh: []
   edit: [task: Task]
   error: [message: string | null]
 }>()
@@ -41,10 +43,6 @@ const emit = defineEmits<{
 const store = useTasksStore()
 const pendingTaskIds = ref<Set<string>>(new Set())
 const weekDays = computed(() => buildWeekDays(props.referenceDate))
-
-const visibleTasks = computed(() => filterTasks(store.tasks, store.filters, {
-  ignoreHideFuture: props.mode === 'date',
-}))
 
 const getTaskColumnKey = (task: Task): string => {
   if (props.mode === 'priority') {
@@ -64,43 +62,42 @@ const getTaskColumnKey = (task: Task): string => {
   return weekDays.value.some((day) => day.key === dateKey) ? `date:${dateKey}` : 'date:outside'
 }
 
-const columnDefinitions = computed<Omit<KanbanColumn, 'tasks'>[]>(() => {
+const columnDefinitions = computed<Omit<KanbanColumn, 'tasks' | 'count'>[]>(() => {
   if (props.mode === 'priority') {
     return TASK_PRIORITIES.map((priority) => ({
       key: `priority:${priority.value}`,
       title: priority.label,
-      subtitle: 'приоритет',
       acceptsDrop: true,
     }))
   }
 
   if (props.mode === 'category') {
     return [
-      { key: 'category:none', title: 'Без проекта', subtitle: 'входящие', acceptsDrop: true },
+      { key: 'category:none', title: 'Без проекта', acceptsDrop: true },
       ...store.categories.map((category) => ({
         key: `category:${category.id}`,
         title: category.name,
-        subtitle: 'проект',
         acceptsDrop: true,
       })),
     ]
   }
 
   return [
-    { key: 'date:none', title: 'Без даты', subtitle: 'можно запланировать', acceptsDrop: true },
+    { key: 'date:none', title: 'Без даты', acceptsDrop: true },
     ...weekDays.value.map((day) => ({
       key: `date:${day.key}`,
       title: day.label,
       subtitle: day.shortLabel,
       acceptsDrop: true,
     })),
-    { key: 'date:outside', title: 'Вне диапазона', subtitle: 'перенесите в ближайшие дни', acceptsDrop: false },
+    { key: 'date:outside', title: 'Вне диапазона', acceptsDrop: false },
   ]
 })
 
 const columns = computed<KanbanColumn[]>(() => columnDefinitions.value.map((column) => ({
   ...column,
-  tasks: visibleTasks.value.filter((task) => getTaskColumnKey(task) === column.key),
+  count: props.counts[column.key] ?? 0,
+  tasks: store.tasks.filter((task) => getTaskColumnKey(task) === column.key),
 })))
 
 const getMovePatch = (task: Task, targetKey: string): Partial<Task> => {
@@ -149,6 +146,7 @@ const runTaskAction = async (task: Task, action: () => Promise<unknown>, fallbac
     const remaining = new Set(pendingTaskIds.value)
     remaining.delete(task.id)
     pendingTaskIds.value = remaining
+    emit('refresh')
   }
 }
 
@@ -195,16 +193,16 @@ const getPriorityLabel = (priority: string) => (
       <header class="kanban-column-header">
         <div>
           <h2 :id="`kanban-column-${column.key.replace(':', '-')}`">{{ column.title }}</h2>
-          <span>{{ column.subtitle }}</span>
+          <span v-if="column.subtitle">{{ column.subtitle }}</span>
         </div>
-        <span class="kanban-count" :aria-label="`Задач: ${column.tasks.length}`">{{ column.tasks.length }}</span>
+        <span class="kanban-count" :aria-label="`Задач: ${column.count}`">{{ column.count }}</span>
       </header>
 
       <draggable
         :list="column.tasks"
         item-key="id"
         class="kanban-column-body"
-        :class="{ 'is-empty': column.tasks.length === 0 }"
+        :class="{ 'is-empty': column.count === 0 }"
         :group="{ name: `jetplan-${mode}`, pull: true, put: column.acceptsDrop }"
         :sort="false"
         handle=".kanban-drag-handle"
@@ -272,12 +270,6 @@ const getPriorityLabel = (priority: string) => (
               </button>
             </div>
           </article>
-        </template>
-
-        <template #footer>
-          <div v-if="column.tasks.length === 0" class="kanban-column-empty">
-            {{ column.acceptsDrop ? 'Перетащите задачу сюда' : 'Задач вне недели нет' }}
-          </div>
         </template>
       </draggable>
     </section>

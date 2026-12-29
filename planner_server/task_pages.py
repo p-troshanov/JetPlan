@@ -1,5 +1,5 @@
 """Постраничная выдача уже доступных пользователю задач списка."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -30,6 +30,9 @@ def task_page(tasks, order, body):
     for task in tasks:
         if task.get('parent_task_id'):
             children.setdefault(task['parent_task_id'], []).append(task)
+    board = body.get('view') == 'kanban'
+    mode = body.get('mode', 'priority')
+    week = {(now.date() + timedelta(days=n)).isoformat() for n in range(-1, 5)}
     rows = []
     for task in tasks:
         if status != 'all' and task['status'] not in statuses:
@@ -60,22 +63,41 @@ def task_page(tasks, order, body):
         if filters.get('selectedDate') and day != filters['selectedDate']:
             continue
         key = (ranks.get(task['id'], len(ranks)), not due, -timestamp, -weights.get(task['priority'], 0))
-        rows.append((key, task))
+        column = ''
+        if board:
+            if mode == 'category':
+                column = 'category:' + str(task.get('category_id') or 'none')
+            elif mode == 'date':
+                column = 'date:' + (day if day in week else 'outside' if due else 'none')
+            else:
+                column = 'priority:' + task['priority']
+        rows.append((key, task, column))
     rows.sort(key=lambda entry: entry[0])
-    matched = {task['id'] for _, task in rows}
+    # На доске каждая подзадача занимает собственное место на странице.
+    matched = set() if board else {task['id'] for _, task, _ in rows}
+    counts = {}
+    positions = {}
     items = []
-    for _, task in rows:
+    for _, task, column in rows:
+        if board:
+            positions[task['id']] = counts.get(column, 0)
+            counts[column] = positions[task['id']] + 1
         if task.get('parent_task_id') in matched:
             continue
         if task['id'] in children:
             task = dict(task, subtasks=children[task['id']])
         items.append(task)
-    version = sha256(json.dumps([order, items], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+    if board:
+        # Сначала по первой карточке каждой колонки, затем по второй и т.д.
+        items.sort(key=lambda t: positions[t['id']])
+    version = sha256(json.dumps([order, items, counts], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
     if offset and body.get('version') != version:
         return {'changed': True}
     if not offset and body.get('version') == version:
         return {'unchanged': True}
     result = {'tasks': items[offset:offset + PAGE_SIZE], 'total': len(items), 'version': version}
-    if not offset:
+    if board:
+        result['counts'] = counts
+    elif not offset:
         result['order'] = order
     return result

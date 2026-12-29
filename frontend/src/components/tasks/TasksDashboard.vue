@@ -2,7 +2,7 @@
 // Отображает список задач, фильтры и управляет фоновым обновлением данных.
 <script setup lang="ts">
 import { savingStatus, saveStatus } from '@/taskFeedback'
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import { useUserStore } from '@/stores/user'
 import draggable from 'vuedraggable'
@@ -15,7 +15,7 @@ import TaskDatePicker from './TaskDatePicker.vue'
 import TaskProjectPicker from './TaskProjectPicker.vue'
 import TaskModal from './TaskModal.vue'
 import TaskListFilters from './TaskListFilters.vue'
-import TaskSearch from './TaskSearch.vue'
+import { useTaskPages } from '@/useTaskPages'
 
 const store = useTasksStore()
 const userStore = useUserStore()
@@ -92,114 +92,9 @@ const editingTask = ref<Task | null>(null)
 const normalizedSearchQuery = computed(() => store.filters.searchQuery.trim().toLocaleLowerCase('ru-RU'))
 const isSearchActive = computed(() => normalizedSearchQuery.value.length > 0)
 
-const manualOrder = ref<string[]>([])
-const orderReady = ref(false)
 const savingOrder = ref(false)
-
-const pageSize = 50
-const total = ref(0)
-const endOfList = ref<HTMLElement | null>(null)
-type PageMode = 'reset' | 'more' | 'refresh' | 'poll'
-const loadingPage = ref<PageMode | null>(null)
-const failed = ref(false)
-let snapshot = ''
-let capacity = pageSize
-let controller: AbortController | undefined
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-let disposed = false
-
-async function loadPages(mode: PageMode) {
-  if (disposed || ((mode === 'more' || mode === 'poll') && (loadingPage.value || searchTimer || savingOrder.value))) return
-  controller?.abort()
-  const request = new AbortController()
-  controller = request
-  const filters = { ...store.filters }
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  loadingPage.value = mode
-  failed.value = false
-  if (mode === 'reset') {
-    capacity = pageSize
-    snapshot = ''
-    store.isLoading = true
-  }
-  const target = mode === 'more' ? capacity + pageSize : capacity
-  let rows = mode === 'more' ? store.tasks.slice() : []
-  let version = mode === 'more' || mode === 'poll' ? snapshot : ''
-  let order = manualOrder.value
-  try {
-    for (let retries = 0; ; ) {
-      const response = await fetch('/api/tasks/page', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filters, zone, offset: rows.length, version }), signal: request.signal,
-      })
-      if (response.status === 401) { window.location.reload(); return }
-      if (!response.ok) throw new Error('Не удалось загрузить задачи')
-      const data = await response.json()
-      if (request.signal.aborted || data.unchanged) return
-      // Если между страницами изменились задачи, заново собираем видимый диапазон.
-      if (data.changed) {
-        if (++retries > 2) throw new Error('Список изменился. Повтори загрузку.')
-        rows = []
-        version = ''
-        continue
-      }
-      if (data.order) order = data.order
-      version = data.version
-      rows.push(...data.tasks)
-      if (rows.length < target && rows.length < data.total && data.tasks.length) continue
-      store.tasks = rows
-      manualOrder.value = order
-      orderReady.value = true
-      snapshot = version
-      capacity = target
-      total.value = data.total
-      store.error = null
-      break
-    }
-  } catch (error) {
-    if (!request.signal.aborted) {
-      store.error = (error as Error).message
-      failed.value = true
-    }
-  } finally {
-    if (!request.signal.aborted) {
-      loadingPage.value = null
-      store.isLoading = false
-    }
-  }
-}
-
-const observer = new IntersectionObserver(entries => {
-  if (entries.some(entry => entry.isIntersecting) && !failed.value) void loadPages('more')
-})
-watch(endOfList, element => {
-  observer.disconnect()
-  if (element) observer.observe(element)
-})
-const listPanel = ref<HTMLElement>()
-const toolbar = ref<HTMLElement>()
-const keepToolbarPinned = ref(false)
-
-watch(() => ({ ...store.filters }), (next, previous) => {
-  // К началу результатов, сохраняя положение панели и её отступ сверху.
-  const panel = listPanel.value
-  const bar = toolbar.value
-  if (panel && bar) {
-    const top = bar.getBoundingClientRect().top
-    const delta = panel.getBoundingClientRect().top - top
-    keepToolbarPinned.value = top <= parseFloat(getComputedStyle(bar).top) + 1
-    if (delta < -1) window.scrollBy({ top: Math.ceil(delta), behavior: 'instant' })
-  }
-  controller?.abort()
-  clearTimeout(searchTimer)
-  store.tasks = []
-  total.value = 0
-  store.isLoading = true
-  searchTimer = setTimeout(() => {
-    searchTimer = undefined
-    void loadPages('reset')
-  }, next.searchQuery !== previous.searchQuery ? 120 : 0)
-})
+const { manualOrder, orderReady, total, endOfList, loadingPage, failed, loadPages,
+  listPanel, toolbar, keepToolbarPinned, disposed } = useTaskPages('list', () => savingOrder.value)
 
 async function saveManualOrder(ids: string[]) {
   if (savingOrder.value) return
@@ -273,9 +168,9 @@ onMounted(async () => {
   window.addEventListener('scroll', trackScroll, { passive: true })
   await userStore.fetchProfile()
   await store.fetchCategories()
-  if (disposed) return
+  if (disposed()) return
   await loadPages('reset')
-  if (disposed) return
+  if (disposed()) return
   window.addEventListener('scroll', closePriorities, true)
   window.addEventListener('resize', closePriorities)
   window.addEventListener('keydown', handleGlobalKeydown)
@@ -294,11 +189,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('scroll', trackScroll)
-  disposed = true
-  controller?.abort()
-  clearTimeout(searchTimer)
-  observer.disconnect()
-  store.isLoading = false
   window.removeEventListener('scroll', closePriorities, true)
   window.removeEventListener('resize', closePriorities)
   window.removeEventListener('keydown', handleGlobalKeydown)
@@ -461,21 +351,8 @@ const getPriorityLabel = (priority: string) => {
   <div class="tasks-dashboard">
     <div ref="listPanel" class="tasks-main" :class="{ 'keep-toolbar': keepToolbarPinned }">
       <div ref="toolbar" class="task-list-toolbar">
-        <TaskListFilters :manual-sort="manualOrder.length > 0 && !savingOrder" @reset-order="saveManualOrder([])">
-          <div class="controls-main-row">
-            <button
-              type="button"
-              class="btn btn-primary create-task-btn"
-              aria-label="Создать задачу"
-              @click="openCreateModal"
-              :title="`Создать задачу (${userStore.profile?.task_hotkey || 'Ctrl+Q'})`"
-            >
-              <svg class="btn-icon mobile-only" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              <span class="btn-text">+ Создать задачу</span>
-            </button>
-            <TaskSearch :result-count="total" />
-          </div>
-        </TaskListFilters>
+        <TaskListFilters :manual-sort="manualOrder.length > 0 && !savingOrder" @reset-order="saveManualOrder([])"
+          :result-count="total" @create="openCreateModal" :create-title="`Создать задачу (${userStore.profile?.task_hotkey || 'Ctrl+Q'})`" />
       </div>
       <p v-if="store.error" role="alert">{{store.error}}</p>
       <div v-if="store.isLoading" style="text-align: center; padding: 2rem;">Загрузка...</div>

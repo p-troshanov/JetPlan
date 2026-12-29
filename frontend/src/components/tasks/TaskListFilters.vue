@@ -4,9 +4,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import { createDefaultTaskFilters, TASK_PRIORITIES, toLocalDateKey } from '@/utils/taskPlanning'
+import TaskSearch from './TaskSearch.vue'
 
-defineProps<{ manualSort: boolean }>()
-defineEmits<{ resetOrder: [] }>()
+defineProps<{ manualSort?: boolean; resultCount: number; createTitle?: string; board?: boolean; dateBoard?: boolean }>()
+defineEmits<{ resetOrder: []; create: [] }>()
 const store = useTasksStore()
 const f = store.filters
 if (f.selectedStatus === 'all') f.selectedStatus = 'pending'
@@ -70,7 +71,19 @@ onUnmounted(() => {
 
 <template>
   <div class="quick">
-    <slot />
+    <div class="controls-main-row">
+      <button
+        type="button"
+        class="btn btn-primary create-task-btn"
+        aria-label="Создать задачу"
+        @click="$emit('create')"
+        :title="createTitle"
+      >
+        <svg class="btn-icon mobile-only" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span class="btn-text">+ Создать задачу</span>
+      </button>
+      <TaskSearch :result-count="resultCount" />
+    </div>
     <button type="button" class="filter-toggle" :class="{ applied: changed }"
       aria-label="Фильтры" aria-controls="task-quick-filters" :aria-expanded="filtersOpen"
       @click="filtersOpen = !filtersOpen">
@@ -87,8 +100,8 @@ onUnmounted(() => {
       </div>
       <div class="group dates" role="group" aria-label="Срок">
         <button v-for="[key,label] in dates" :key="key" :aria-pressed="dateMode() === key"
-          :title="key === 'past' ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
-          :class="{ late: key === 'late' }" @click="selectDate(key)">{{ label }}</button>
+          :title="key === 'past' && !dateBoard ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
+          :class="{ late: key === 'late' }" @click="selectDate(key)">{{ dateBoard && key === 'past' ? 'Все даты' : label }}</button>
       </div>
       <button v-if="changed" type="button" class="clear-filters" aria-label="Сбросить фильтры" title="Сбросить фильтры" @click="reset">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -100,7 +113,8 @@ onUnmounted(() => {
       <button v-if="manualSort" class="reset" @click="$emit('resetOrder')">Сбросить ручной порядок</button>
     </div>
   </div>
-  <div ref="headers" class="tasks-header-row list-head">
+  <div ref="headers" class="tasks-header-row list-head" :class="{ board, expanded: filtersOpen }">
+    <slot />
     <div class="wide"></div>
     <div class="column">
       <button class="trigger" :class="{ active: f.selectedDate }" :aria-expanded="menu === 'date'" @click="toggle('date')">
@@ -143,12 +157,12 @@ onUnmounted(() => {
 <style scoped>
 .filter-toggle { display:none }
 .quick-filters { display:contents }
-.quick,.group,button { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.quick,.group,button:where(:not(.create-task-btn)) { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
 .quick { gap:6px 12px; padding:4px 0 10px; border-bottom:1px solid var(--color-border) }
 .group { gap:3px }
-button,input { font:inherit; font-size:15px; line-height:20px; color:var(--color-text); border:0; border-radius:7px; background:transparent; min-height:40px; padding:5px 8px }
+button:where(:not(.create-task-btn)),input { font:inherit; font-size:15px; line-height:20px; color:var(--color-text); border:0; border-radius:7px; background:transparent; min-height:40px; padding:5px 8px }
 button { cursor:pointer; transition:background .15s; justify-content:center }
-button:hover { background:var(--color-background-mute); color:var(--color-heading) }
+button:where(:not(.create-task-btn)):hover { background:var(--color-background-mute); color:var(--color-heading) }
 button[aria-pressed=true],.active,button[aria-expanded=true] { color:#78e6bc; background:#00bd7e24; box-shadow:inset 0 0 0 1px #00bd7e55 }
 .late[aria-pressed=true] { color:#ffaaa3; background:#ff75651a; box-shadow:inset 0 0 0 1px #ff75654d }
 .group { background:var(--color-background); border-radius:9px; padding:0 }
@@ -168,6 +182,11 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
 .panel button,.panel input { width:100%; justify-content:flex-start; text-align:left; overflow-wrap:anywhere; min-height:40px }
 .panel input { background:var(--color-background); margin-bottom:5px; font-size:16px; min-width:0 }
 .panel label,.panel small { display:block; padding:6px }
+.board { display:flex; flex-wrap:wrap; gap:5px; padding:6px 0 0; border:0; margin:0 }
+.board .wide { display:none }
+.board .narrow { display:inline }
+.board .trigger { background:var(--color-background-mute) }
+.board .project { min-width:70px; max-width:30% }
 @media(max-width:1024px) {
   .list-head { display:flex; gap:5px; padding:6px 0; flex-wrap:wrap }
   .wide { display:none }.narrow { display:inline }
@@ -177,6 +196,8 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
   .priority .panel { left:50%; transform:translateX(-50%) }
 }
 @media(max-width:720px) {
+  .board:not(.expanded) .column { display:none }
+  .board .project { max-width:none }
   .filter-toggle { display:flex; flex:0 0 40px; position:relative; background:var(--color-background) }
   .filter-toggle.applied::after {
     content:''; position:absolute; top:4px; right:4px; width:7px; height:7px;
@@ -197,7 +218,7 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
   .dates button { padding-inline:1px }
 }
 @media(max-width:410px) {
-  .narrow { display:none }
+  .narrow,.board .narrow { display:none }
   .priority .panel { left:-54px; transform:none }
 }
 </style>

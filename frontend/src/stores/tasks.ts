@@ -216,7 +216,7 @@ export const useTasksStore = defineStore('tasks', () => {
     }
 
     // Для переноса группы нужен исходный проект до ответа сервера.
-    if ('category_id' in taskData && tasks.value.some(t => t.parent_task_id === id)) {
+    if ('category_id' in taskData && (currentTask.subtasks?.length || tasks.value.some(t => t.parent_task_id === id))) {
       return updateTask(id, taskData)
     }
     tasks.value[index] = applyLocalTaskPatch(currentTask, taskData)
@@ -226,7 +226,6 @@ export const useTasksStore = defineStore('tasks', () => {
     } catch (requestError) {
       const rollbackIndex = tasks.value.findIndex((task) => task.id === id)
       if (rollbackIndex !== -1) tasks.value[rollbackIndex] = previousTask
-      await fetchTasks(true)
       throw requestError
     }
   }

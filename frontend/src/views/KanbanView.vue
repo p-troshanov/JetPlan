@@ -1,21 +1,20 @@
 <!-- frontend/src/views/KanbanView.vue -->
 <!-- Собирает защищённую страницу канбана, общие фильтры и три режима группировки задач. -->
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import KanbanBoard from '@/components/tasks/KanbanBoard.vue'
-import TaskFiltersPanel from '@/components/tasks/TaskFiltersPanel.vue'
+import TaskListFilters from '@/components/tasks/TaskListFilters.vue'
 import TaskModal from '@/components/tasks/TaskModal.vue'
-import TaskSearch from '@/components/tasks/TaskSearch.vue'
+import { useTaskPages } from '@/useTaskPages'
 import { useTasksStore } from '@/stores/tasks'
-import { filterTasks, type KanbanMode } from '@/utils/taskPlanning'
+import { type KanbanMode } from '@/utils/taskPlanning'
 import type { Task } from '@/types'
 import '@/assets/tasks.css'
 import '@/assets/kanban.css'
 
 const store = useTasksStore()
 const mode = ref<KanbanMode>('priority')
-const showFilters = ref(false)
 const showTaskModal = ref(false)
 const editingTask = ref<Task | null>(null)
 const boardError = ref<string | null>(null)
@@ -28,21 +27,14 @@ const modes: Array<{ value: KanbanMode; label: string }> = [
   { value: 'date', label: 'Дата' },
 ]
 
-const modeDescription = computed(() => {
-  if (mode.value === 'priority') return 'Переносите задачи между высоким, средним и низким приоритетом.'
-  if (mode.value === 'category') return 'Распределяйте задачи по доступным проектам или оставляйте во входящих.'
-  return 'Планируйте ближайшие семь локальных дней. Время задачи сохраняется, для задачи без срока назначается только дата.'
-})
-
-const visibleTaskCount = computed(() => filterTasks(store.tasks, store.filters, {
-  ignoreHideFuture: mode.value === 'date',
-}).length)
+const { counts, total, endOfList, loadingPage, failed, loadPages, listPanel, toolbar, keepToolbarPinned } =
+  useTaskPages('kanban', () => showTaskModal.value, () => mode.value)
 
 const syncTasks = () => {
   referenceDate.value = new Date()
   if (!showTaskModal.value) {
     void store.fetchCategories()
-    void store.fetchTasks(true)
+    void loadPages('poll')
   }
 }
 
@@ -50,8 +42,9 @@ const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') syncTasks()
 }
 
-onMounted(async () => {
-  await Promise.all([store.fetchCategories(), store.fetchTasks()])
+onMounted(() => {
+  void store.fetchCategories()
+  void loadPages('reset')
   window.addEventListener('focus', syncTasks)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   pollInterval = setInterval(syncTasks, 10000)
@@ -83,52 +76,27 @@ const closeTaskModal = () => {
   <main class="kanban-view">
     <WorkspaceHeader />
 
-    <section class="kanban-shell" aria-labelledby="kanban-title">
-      <div class="kanban-title-row">
-        <div>
-          <p class="kanban-eyebrow">Представление задач</p>
-          <h1 id="kanban-title">Канбан</h1>
-          <p class="kanban-description">{{ modeDescription }}</p>
-        </div>
-        <button class="btn btn-primary kanban-create" type="button" @click="openCreateModal">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M12 5v14M5 12h14"></path>
-          </svg>
-          Создать задачу
-        </button>
+    <section ref="listPanel" class="kanban-shell tasks-dashboard" :class="{ 'keep-toolbar': keepToolbarPinned }" aria-label="Канбан">
+      <div ref="toolbar" class="task-list-toolbar kanban-toolbar">
+        <TaskListFilters board :date-board="mode === 'date'" :result-count="total" @create="openCreateModal">
+          <div class="kanban-mode-switch" role="tablist" aria-label="Группировка канбана">
+            <button
+              v-for="item in modes"
+              :key="item.value"
+              :id="`kanban-mode-${item.value}`"
+              type="button"
+              role="tab"
+              aria-controls="kanban-board"
+              :aria-selected="mode === item.value"
+              :class="{ active: mode === item.value }"
+              @click="mode = item.value"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+        </TaskListFilters>
       </div>
-
-      <div class="kanban-toolbar">
-        <div class="kanban-mode-switch" role="tablist" aria-label="Группировка канбана">
-          <button
-            v-for="item in modes"
-            :key="item.value"
-            :id="`kanban-mode-${item.value}`"
-            type="button"
-            role="tab"
-            aria-controls="kanban-board"
-            :aria-selected="mode === item.value"
-            :class="{ active: mode === item.value }"
-            @click="mode = item.value"
-          >
-            {{ item.label }}
-          </button>
-        </div>
-
-        <TaskSearch :result-count="visibleTaskCount" />
-
-        <button class="btn btn-secondary kanban-filter-toggle" type="button" @click="showFilters = !showFilters">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M4 5h16M7 12h10M10 19h4"></path>
-          </svg>
-          {{ showFilters ? 'Скрыть фильтры' : 'Фильтры' }}
-        </button>
-      </div>
-
-      <div v-if="showFilters" class="filters-panel kanban-filters">
-        <TaskFiltersPanel id-prefix="kanban" :hide-future-ignored="mode === 'date'" />
-      </div>
-
+      <p v-if="store.error" role="alert">{{ store.error }}</p>
       <div v-if="boardError" class="kanban-error" role="alert">
         <span>{{ boardError }}</span>
         <button type="button" aria-label="Закрыть сообщение" @click="boardError = null">×</button>
@@ -143,10 +111,17 @@ const closeTaskModal = () => {
         <KanbanBoard
           v-else
           :mode="mode"
+          :counts="counts"
           :reference-date="referenceDate"
           @edit="openEditModal"
+          @refresh="loadPages('refresh')"
           @error="boardError = $event"
         />
+      </div>
+      <button v-if="failed" class="btn btn-secondary" @click="loadPages('refresh')">Повторить загрузку</button>
+      <div v-else-if="!loadingPage && store.tasks.length < total" ref="endOfList" class="task-page-slot"></div>
+      <div v-else-if="loadingPage === 'more'" class="task-page-slot">
+        <div class="task-page-loading" role="status">Загрузка…</div>
       </div>
     </section>
 
@@ -154,8 +129,8 @@ const closeTaskModal = () => {
       v-if="showTaskModal"
       :task-to-edit="editingTask"
       @close="closeTaskModal"
-      @saved="closeTaskModal"
-      @refresh="store.fetchTasks(true)"
+      @saved="closeTaskModal(); loadPages('refresh')"
+      @refresh="loadPages('refresh')"
     />
   </main>
 </template>
