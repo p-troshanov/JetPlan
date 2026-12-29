@@ -12,6 +12,11 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 
+// Safari на iOS может игнорировать ограничения масштаба viewport.
+if (window.matchMedia('(pointer: coarse)').matches) {
+  document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
+}
+
 app.mount('#app')
 
 // Новая сборка или перезапуск API автоматически обновляет открытую страницу.
