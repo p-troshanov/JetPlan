@@ -173,35 +173,34 @@ onUnmounted(()=>{resize.disconnect();clearInterval(timer)})
 <template>
   <main>
     <WorkspaceHeader/>
-    <header class="panel">
-      <div class="filters">
-        <button class="new" aria-label="+ Создать задачу" @click="edit(null)">+ <span>Создать задачу</span></button>
-        <label class="lookup">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input v-model="search" type="search" placeholder="Поиск задач" aria-label="Поиск задач"/>
-        </label>
-        <select v-model="project" aria-label="Проект"><option value="">Все проекты</option>
-          <option v-for="c in store.categories" :key="c.id" :value="c.id">{{c.name}}</option>
-        </select>
-        <label class="closed"><input type="checkbox" v-model="closed"/> С закрытыми</label>
-      </div>
-      <div class="calendar">
-        <h1>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h5m-2 3h7"/></svg>
-          {{format(first)}}{{date(first).getUTCFullYear()===date(end-1).getUTCFullYear() ? '' : ' ' + date(first).getUTCFullYear()}} — {{format(end-1)}} {{date(end-1).getUTCFullYear()}}
-        </h1>
-        <div class="nav">
-          <button @click="shift(-1)" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-          <button @click="anchor=today">Сегодня</button>
-          <button @click="shift(1)" aria-label="Вперёд"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <header class="toolbar">
+      <div class="panel">
+        <div class="filters">
+          <button class="new" aria-label="+ Создать задачу" @click="edit(null)">+ <span>Создать задачу</span></button>
+          <label class="lookup">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input v-model="search" type="search" placeholder="Поиск задач" aria-label="Поиск задач"/>
+          </label>
+          <select v-model="project" aria-label="Проект"><option value="">Все проекты</option>
+            <option v-for="c in store.categories" :key="c.id" :value="c.id">{{c.name}}</option>
+          </select>
+          <label class="closed"><input type="checkbox" v-model="closed"/> С закрытыми</label>
         </div>
-        <div class="scales" role="group" aria-label="Масштаб">
-          <button v-for="(label,i) in scales" :key="label" :aria-pressed="scale===i" @click="scale=i">{{label}}</button>
+        <div class="calendar">
+          <h1>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h5m-2 3h7"/></svg>
+            {{format(first)}}{{date(first).getUTCFullYear()===date(end-1).getUTCFullYear() ? '' : ' ' + date(first).getUTCFullYear()}} — {{format(end-1)}} {{date(end-1).getUTCFullYear()}}
+          </h1>
+          <div class="nav">
+            <button @click="shift(-1)" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+            <button @click="anchor=today">Сегодня</button>
+            <button @click="shift(1)" aria-label="Вперёд"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+          <div class="scales" role="group" aria-label="Масштаб">
+            <button v-for="(label,i) in scales" :key="label" :aria-pressed="scale===i" @click="scale=i">{{label}}</button>
+          </div>
         </div>
       </div>
-    </header>
-    <p v-if="error || store.error" role="alert">{{error || store.error}}</p>
-    <section aria-label="Диаграмма Ганта">
       <div class="grid heading">
         <div class="titles">Задачи <span class="total">{{rows.length}}</span></div>
         <div ref="ruler" class="ruler">
@@ -210,6 +209,9 @@ onUnmounted(()=>{resize.disconnect();clearInterval(timer)})
           </div>
         </div>
       </div>
+    </header>
+    <p v-if="error || store.error" role="alert">{{error || store.error}}</p>
+    <section aria-label="Диаграмма Ганта">
       <p v-if="store.isLoading || !rows.length">{{ store.isLoading ? 'Загрузка…' : 'Задач не найдено' }}</p>
       <div v-else v-for="r in rows" :key="r.task.id" class="grid row" :class="{child:r.task.parent_task_id}">
         <div class="titles">
@@ -254,6 +256,13 @@ button,input[type=search],select {font:inherit;color:inherit;background:var(--co
 button,select,input[type=checkbox] {cursor:pointer}
 input[type=checkbox] {accent-color:#65dbb1;width:17px;height:17px;vertical-align:middle;flex:none}
 button:hover,.scales [aria-pressed=true] {color:#9df6d6;background:#22483c}
+.toolbar {
+  position:sticky;
+  top:12px;
+  z-index:12;
+  background:var(--color-background);
+  box-shadow:0 -12px var(--color-background);
+}
 .panel {border:1px solid var(--color-border);border-bottom:0;border-radius:12px 12px 0 0;background:var(--color-background-soft);padding:12px 16px}
 .panel svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .filters,.calendar {gap:10px}
@@ -275,11 +284,11 @@ h1 svg {color:#71d9b7}
 .nav button[aria-label] {padding:0;width:30px}
 .scales [aria-pressed=true] {background:#204e40;color:#b1f8de;font-weight:600}
 .panel :focus-visible {outline:2px solid #65dbb1;outline-offset:1px}
-section {border:1px solid var(--color-border);border-radius:0 0 12px 12px;max-height:70dvh;overflow:auto;background:var(--color-background-soft)}
+section {border:1px solid var(--color-border);border-radius:0 0 12px 12px;border-top:0;background:var(--color-background-soft)}
 .heading .titles {font-size:15px;font-weight:600;gap:9px;padding-left:16px}
 .total {font-size:12px;color:#a6e6d0;background:#ffffff0c;padding:1px 7px;border-radius:6px}
 .grid {display:grid;grid-template-columns:clamp(136px,27%,340px) minmax(0,1fr)}
-.heading {position:sticky;top:0;z-index:3;background:#272e2b;color:#d9e7e1;box-shadow:0 1px #ffffff12}
+.heading {border:1px solid var(--color-border);background:#272e2b;color:#d9e7e1;box-shadow:0 1px #ffffff12}
 .ruler,.track {position:relative;align-items:stretch;overflow:hidden}
 .ruler>div,.track>div:not(.bar) {flex:none;border-left:1px solid #ffffff0f;text-align:center;padding:6px 0}
 .weekend {background:#ffffff04}
