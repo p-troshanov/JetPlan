@@ -153,7 +153,7 @@ const logout=async()=>{await fetch('/api/login/logout',{method:'POST'});window.l
   }
 }
 @media(max-width:720px){
-.workspace-header {position:relative; gap:4px; margin-bottom:16px}
+.workspace-header {position:relative; gap:4px; margin-bottom:13px}
 .workspace-brand {max-width:calc(100% - 104px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:44px}
 .workspace-nav {grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; font-size:13px}
 .workspace-actions {position:absolute; right:0; top:0}
