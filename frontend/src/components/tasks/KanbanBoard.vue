@@ -1,8 +1,9 @@
 <!-- frontend/src/components/tasks/KanbanBoard.vue -->
 <!-- Группирует задачи по режиму канбана и поддерживает перетаскивание и действия с карточками. -->
 <script setup lang="ts">
-import { savingStatus, saveStatus } from '@/taskFeedback'
-import { computed, ref } from 'vue'
+import { savingStatus, saveStatus, show as showNotice } from '@/taskFeedback'
+import { computed, onUnmounted, ref } from 'vue'
+import KanbanMoveSheet from './KanbanMoveSheet.vue'
 import draggable from 'vuedraggable'
 import { useTasksStore } from '@/stores/tasks'
 import type { Task } from '@/types'
@@ -41,6 +42,17 @@ const emit = defineEmits<{
 }>()
 
 const store = useTasksStore()
+const sheet = ref<InstanceType<typeof KanbanMoveSheet>>()
+const mobile = window.matchMedia('(max-width: 720px), (pointer: coarse)')
+const touchBoard = ref(mobile.matches)
+function updateInput() {
+  sheet.value?.cancel()
+  touchBoard.value = mobile.matches
+}
+mobile.addEventListener('change', updateInput)
+onUnmounted(() => mobile.removeEventListener('change', updateInput))
+const canMove = (task: Task) => !pendingTaskIds.value.has(task.id) && !(props.mode === 'category' && task.guest)
+
 const pendingTaskIds = ref<Set<string>>(new Set())
 const weekDays = computed(() => buildWeekDays(props.referenceDate))
 
@@ -94,6 +106,12 @@ const columnDefinitions = computed<Omit<KanbanColumn, 'tasks' | 'count'>[]>(() =
   ]
 })
 
+const moveTargets = computed(() => {
+  if (props.mode !== 'category') return columnDefinitions.value
+  const guestKeys = new Set(store.categories.filter(p => p.guest).map(p => 'category:' + p.id))
+  return columnDefinitions.value.filter(c => !guestKeys.has(c.key))
+})
+
 const columns = computed<KanbanColumn[]>(() => columnDefinitions.value.map((column) => ({
   ...column,
   count: props.counts[column.key] ?? 0,
@@ -115,7 +133,7 @@ const getMovePatch = (task: Task, targetKey: string): Partial<Task> => {
     if (value === 'none') return { category_id: null }
     const categoryId = value
     if (!store.categories.some((category) => category.id === categoryId)) {
-      throw new Error('Проект больше недоступна')
+      throw new Error('Проект больше недоступен')
     }
     return { category_id: categoryId }
   }
@@ -148,6 +166,23 @@ const runTaskAction = async (task: Task, action: () => Promise<unknown>, fallbac
     pendingTaskIds.value = remaining
     emit('refresh')
   }
+}
+
+function moveFromSheet(task: Task, key: string, label: string) {
+  const latest = store.tasks.find(t => t.id === task.id)
+  if (!latest || latest.revision !== task.revision || !canMove(latest)) {
+    showNotice('Задача изменилась', 'Откройте перенос ещё раз', true)
+    return
+  }
+  void runTaskAction(latest, async () => {
+    try {
+      await store.updateTaskOptimistically(latest.id, getMovePatch(latest, key))
+      showNotice('Перенесено · ' + label, latest.description)
+    } catch (error) {
+      showNotice('Не удалось перенести задачу', error instanceof Error ? error.message : latest.description, true)
+      throw error
+    }
+  }, 'Не удалось переместить задачу')
 }
 
 const handleDrop = (event: DragEvent, targetKey: string) => {
@@ -204,6 +239,7 @@ const getPriorityLabel = (priority: string) => (
         class="kanban-column-body"
         :class="{ 'is-empty': column.count === 0 }"
         :group="{ name: `jetplan-${mode}`, pull: true, put: column.acceptsDrop }"
+        :disabled="touchBoard"
         :sort="false"
         handle=".kanban-drag-handle"
         ghost-class="kanban-card-ghost"
@@ -218,10 +254,17 @@ const getPriorityLabel = (priority: string) => (
             class="kanban-card"
             :class="{ 'is-completed': task.status === 'completed', 'is-pending': pendingTaskIds.has(task.id) }"
             :data-task-id="task.id"
+            @touchstart.passive="touchBoard && canMove(task) && sheet?.start($event, task, column.key)"
+            @touchmove="touchBoard && sheet?.move($event)"
+            @touchend="touchBoard && sheet?.end($event)"
+            @touchcancel="sheet?.cancel()"
+            @contextmenu="touchBoard && $event.preventDefault()"
             :aria-busy="pendingTaskIds.has(task.id)"
           >
             <div class="kanban-card-topline">
-              <button class="kanban-drag-handle" type="button" :disabled="pendingTaskIds.has(task.id)" title="Перетащить задачу" aria-label="Перетащить задачу">
+              <button class="kanban-drag-handle" type="button" :disabled="touchBoard ? !canMove(task) : pendingTaskIds.has(task.id)"
+                :aria-label="touchBoard ? 'Переместить задачу' : 'Перетащить задачу'" title="Переместить задачу"
+                @click="touchBoard && sheet?.open(task, column.key)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle>
                   <circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle>
@@ -274,4 +317,6 @@ const getPriorityLabel = (priority: string) => (
       </draggable>
     </section>
   </div>
+  <KanbanMoveSheet v-if="touchBoard" ref="sheet" :mode="mode" @move="moveFromSheet"
+    :targets="moveTargets" />
 </template>

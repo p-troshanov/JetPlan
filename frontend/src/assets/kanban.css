@@ -337,3 +337,16 @@
     transition: none;
   }
 }
+
+@media (max-width:720px), (pointer:coarse) {
+  .kanban-card { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none }
+  .kanban-drag-handle {
+    display:grid;
+    place-items:center;
+    min-width:44px;
+    min-height:44px;
+    margin:-6px 0 -6px -6px;
+    color:var(--color-text);
+  }
+  .kanban-drag-handle svg { width:21px; height:21px }
+}

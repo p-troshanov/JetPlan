@@ -4,7 +4,7 @@ export const savingStatus = reactive(new Set<string>())
 export const notice = ref({ id: 0, text: '', title: '', failed: false })
 let timer: ReturnType<typeof setTimeout>
 
-function show(text: string, title: string, failed = false) {
+export function show(text: string, title: string, failed = false) {
   clearTimeout(timer)
   notice.value = { id: notice.value.id + 1, text, title, failed }
   timer = setTimeout(() => { notice.value.text = '' }, failed ? 5200 : 2800)
