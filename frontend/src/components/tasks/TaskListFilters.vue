@@ -39,6 +39,7 @@ function reset() {
   Object.assign(f, createDefaultTaskFilters(), { searchQuery: f.searchQuery })
   close()
 }
+const filtersOpen = ref(false)
 const menu = ref('')
 const headers = ref<HTMLElement>()
 function close() { menu.value = ''; query.value = '' }
@@ -70,23 +71,34 @@ onUnmounted(() => {
 <template>
   <div class="quick">
     <slot />
-    <div class="group" role="group" aria-label="Статус">
-      <button v-for="[key,label] in statuses" :key="key" :aria-pressed="f.selectedStatus === key"
-        @click="f.selectedStatus = key; if (key !== 'pending' && f.showOnlyOverdue) selectDate('past')">{{ label }}</button>
-    </div>
-    <div class="group dates" role="group" aria-label="Срок">
-      <button v-for="[key,label] in dates" :key="key" :aria-pressed="dateMode() === key"
-        :title="key === 'past' ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
-        :class="{ late: key === 'late' }" @click="selectDate(key)">{{ label }}</button>
-    </div>
-    <button v-if="changed" type="button" class="clear-filters" aria-label="Сбросить фильтры" title="Сбросить фильтры" @click="reset">
+    <button type="button" class="filter-toggle" :class="{ applied: changed }"
+      aria-label="Фильтры" aria-controls="task-quick-filters" :aria-expanded="filtersOpen"
+      @click="filtersOpen = !filtersOpen">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 4H3l7 8v8l4-2v-6z" />
-        <path d="m17 15 5 5m0-5-5 5" />
+        <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+        <circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>
       </svg>
     </button>
-    <button v-if="manualSort" class="reset" @click="$emit('resetOrder')">Сбросить ручной порядок</button>
+    <div id="task-quick-filters" class="quick-filters" :class="{ open: filtersOpen }">
+      <div class="group" role="group" aria-label="Статус">
+        <button v-for="[key,label] in statuses" :key="key" :aria-pressed="f.selectedStatus === key"
+          @click="f.selectedStatus = key; if (key !== 'pending' && f.showOnlyOverdue) selectDate('past')">{{ label }}</button>
+      </div>
+      <div class="group dates" role="group" aria-label="Срок">
+        <button v-for="[key,label] in dates" :key="key" :aria-pressed="dateMode() === key"
+          :title="key === 'past' ? 'Задачи на сегодня, за прошлые дни и без даты' : undefined"
+          :class="{ late: key === 'late' }" @click="selectDate(key)">{{ label }}</button>
+      </div>
+      <button v-if="changed" type="button" class="clear-filters" aria-label="Сбросить фильтры" title="Сбросить фильтры" @click="reset">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 4H3l7 8v8l4-2v-6z" />
+          <path d="m17 15 5 5m0-5-5 5" />
+        </svg>
+      </button>
+      <button v-if="manualSort" class="reset" @click="$emit('resetOrder')">Сбросить ручной порядок</button>
+    </div>
   </div>
   <div ref="headers" class="tasks-header-row list-head">
     <div class="wide"></div>
@@ -129,6 +141,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.filter-toggle { display:none }
+.quick-filters { display:contents }
 .quick,.group,button { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
 .quick { gap:6px 12px; padding:4px 0 10px; border-bottom:1px solid var(--color-border) }
 .group { gap:3px }
@@ -163,6 +177,12 @@ i { width:12px; height:12px; background:#9eaaa6; border-radius:50%; flex:none }
   .priority .panel { left:50%; transform:translateX(-50%) }
 }
 @media(max-width:720px) {
+  .filter-toggle { display:flex; flex:0 0 40px; position:relative; background:var(--color-background) }
+  .filter-toggle.applied::after {
+    content:''; position:absolute; top:4px; right:4px; width:7px; height:7px;
+    background:#78e6bc; border-radius:50%;
+  }
+  .quick-filters:not(.open) { display:none }
   .quick { gap:5px; padding:0 0 5px }
   .group { gap:2px }
   .group[aria-label="Статус"] { flex:1 0 100% }

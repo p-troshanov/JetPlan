@@ -1003,7 +1003,7 @@ body:has(.modal-overlay) {
   .tasks-dashboard .controls-main-row { flex-basis: 100%; }
 }
 @media (max-width: 720px) {
-  .tasks-dashboard .controls-main-row { gap: 6px; }
+  .tasks-dashboard .controls-main-row { flex-basis: 0; gap: 6px; }
   .tasks-dashboard .controls-main-row .create-task-btn { width: 40px; padding: 0; }
 }
 
