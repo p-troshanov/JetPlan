@@ -29,6 +29,12 @@ const router = createRouter({
       component: () => import('../views/SettingsView.vue'),
     },
     {
+      path: '/notes',
+      name: 'notes',
+      component: () => import('../views/NotesView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/gantt',
       name: 'gantt',
       component: () => import('../views/GanttView.vue'),

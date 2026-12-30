@@ -699,6 +699,9 @@ class ServerHandler(Handler):
             if path.startswith('/api/categories') and self.command in {'POST', 'PUT'}:
                 body = self.app.prepare_project(body, account=account)
             planner = self.app.workspace(account)
+            if path == '/api/notes' or path.startswith('/api/notes/'):
+                from planner_server.notes import request as notes_request
+                return self.json(200, notes_request(planner, self.command, path, body))
             from planner_server import projects
             paging = path == '/api/tasks/page' and self.command == 'POST'
             with self.app.project_lock:

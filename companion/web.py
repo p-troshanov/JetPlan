@@ -489,7 +489,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json(403, {'detail': 'Разрешён только локальный источник'})
         # Only compiled, public frontend assets can be served.
         path = urlsplit(self.path).path
-        if path in {'/', '/kanban', '/gantt', '/gantt/', '/settings', '/about'}:
+        if path in {'/', '/kanban', '/gantt', '/gantt/', '/notes', '/notes/', '/settings', '/about'}:
             self.path = '/index.html'
         elif not path.startswith('/assets/') and path != '/favicon.ico':
             return self.json(404, {'detail': 'Файл не найден'})

@@ -12,6 +12,9 @@
     "test:unit": "node --test tests/*.test.ts"
   },
   "dependencies": {
+    "@tiptap/starter-kit": "^3.35.3",
+    "@tiptap/vue-3": "^3.35.3",
+    "dompurify": "^3.5.2",
     "pinia": "^3.0.4",
     "vue": "^3.5.32",
     "vue-router": "^5.0.4",

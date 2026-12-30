@@ -29,7 +29,7 @@ setInterval(async () => {
     if (loadedVersion && loadedVersion !== version) {
       // Не прерываем ввод в форме: обновление произойдёт после выхода из поля.
       const active = document.activeElement
-      if (document.querySelector('#task-modal-title') || active?.matches('input, textarea, [contenteditable="true"]')) return
+      if (document.querySelector('#task-modal-title, dialog.note-sheet[open]') || active?.matches('input, textarea, [contenteditable="true"]')) return
       window.location.reload()
     }
     loadedVersion = version
